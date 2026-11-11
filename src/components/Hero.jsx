@@ -7,7 +7,7 @@ import heroFallback from '../data/hero.json'
 const stats = [
   { number: '150+', label: 'Projects delivered' },
   { number: '50+', label: 'Happy clients' },
-  { number: '5+', label: 'Years experience' },
+  { number: '1+', label: 'Years experience' },
   { number: '24/7', label: 'Support' },
 ]
 
