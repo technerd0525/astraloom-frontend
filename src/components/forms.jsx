@@ -1,8 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { site } from '../site'
 
 export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+
+// Empty is allowed when the field is optional. A filled value must look like a
+// phone number: optional leading +, then 8 to 15 digits, with spaces or dashes.
+export function phoneError(value, required = false) {
+  const text = String(value ?? '').trim()
+  if (!text) return required ? 'Please enter your phone number.' : ''
+  if (!/^\+?[0-9][0-9\s().-]*$/.test(text)) return 'Enter a phone number, like +63 900 000 0000.'
+  const digits = text.replace(/\D/g, '').length
+  if (digits < 8 || digits > 15) return 'A phone number needs 8 to 15 digits.'
+  return ''
+}
 
 export const isUrl = (v) => {
   try {
@@ -34,10 +45,34 @@ export async function submitForm(formName, data) {
   if (!res.ok) throw new Error(`Form submit failed with status ${res.status}`)
 }
 
-export function useForm(initial, validate) {
-  const [values, setValues] = useState(initial)
+function readSaved(storageKey, initial) {
+  if (!storageKey) return initial
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
+    if (!saved || typeof saved !== 'object') return initial
+    const next = { ...initial }
+    for (const key of Object.keys(initial)) {
+      if (key === 'resume') continue
+      if (key in saved && typeof saved[key] === typeof initial[key]) next[key] = saved[key]
+    }
+    return next
+  } catch {
+    return initial
+  }
+}
+
+export function useForm(initial, validate, storageKey) {
+  const [values, setValues] = useState(() => readSaved(storageKey, initial))
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState('idle') // idle | submitting | success | error
+  const [submitError, setSubmitError] = useState('')
+
+  useEffect(() => {
+    if (!storageKey || status === 'success') return
+    const stored = { ...values }
+    delete stored.resume
+    sessionStorage.setItem(storageKey, JSON.stringify(stored))
+  }, [storageKey, status, values])
 
   function setField(name, value) {
     setValues((v) => ({ ...v, [name]: value }))
@@ -71,22 +106,28 @@ export function useForm(initial, validate) {
       return
     }
     setStatus('submitting')
+    setSubmitError('')
     try {
       await send(values)
+      if (storageKey) sessionStorage.removeItem(storageKey)
       setStatus('success')
     } catch (err) {
       console.error(err)
+      // Only API errors carry a message meant for the visitor.
+      setSubmitError(err?.status ? err.message : '')
       setStatus('error')
     }
   }
 
   function reset() {
+    if (storageKey) sessionStorage.removeItem(storageKey)
     setValues(initial)
     setErrors({})
+    setSubmitError('')
     setStatus('idle')
   }
 
-  return { values, errors, status, bind, setField, handleSubmit, reset }
+  return { values, errors, status, submitError, bind, setField, handleSubmit, reset }
 }
 
 export function Field({ label, name, required, error, hint, children }) {
@@ -114,7 +155,10 @@ export function ConsentCheckbox({ form }) {
         <input type="checkbox" {...form.bind('consent')} />
         <span>
           I agree that {site.name} may use these details to reply to me, as described in the{' '}
-          <Link to="/privacy">privacy policy</Link>.
+          <Link to="/privacy" target="_blank" rel="noreferrer">
+            privacy policy
+          </Link>
+          .
         </span>
       </label>
       {form.errors.consent && (
@@ -126,11 +170,11 @@ export function ConsentCheckbox({ form }) {
   )
 }
 
-export function SubmitError() {
+export function SubmitError({ message }) {
   return (
     <p className="form-status form-status--error" role="alert">
-      Something went wrong and your message was not sent. Please try again, or email us at{' '}
-      <a href={`mailto:${site.email}`}>{site.email}</a>.
+      {message ? `${message} ` : 'Something went wrong and your message was not sent. '}
+      Please try again, or email us at <a href={`mailto:${site.email}`}>{site.email}</a>.
     </p>
   )
 }

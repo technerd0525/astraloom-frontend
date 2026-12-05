@@ -1,0 +1,337 @@
+import { useEffect, useState } from 'react'
+import { Download, Eye, Mail, MessageCircle, Phone, Send, Trash2 } from 'lucide-react'
+import Drawer from '../../components/admin/Drawer'
+import { Field } from '../../components/forms'
+import {
+  adminDeleteApplication,
+  downloadResume,
+  adminListApplications,
+  adminListJobs,
+  adminUpdateApplication,
+} from '../../api/client'
+import { useAsync } from '../../hooks/useAsync'
+
+export const APPLICATION_STATUSES = ['new', 'reviewing', 'shortlisted', 'interview', 'rejected', 'hired']
+const PAGE_SIZE = 20
+
+const label = (s) => s[0].toUpperCase() + s.slice(1)
+const digits = (s) => s.replace(/[^\d]/g, '')
+const formatDate = (d) => new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function useDebounced(value, ms = 350) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return debounced
+}
+
+function StatusSelect({ value, onChange, id, label: ariaLabel }) {
+  return (
+    <select
+      id={id}
+      aria-label={ariaLabel}
+      className={`input input--compact status-select status-select--${value}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {APPLICATION_STATUSES.map((s) => (
+        <option key={s} value={s}>
+          {label(s)}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function ApplicantDrawer({ application, onClose, onUpdated, onDeleted }) {
+  const [notes, setNotes] = useState(application.notes || '')
+  const [busy, setBusy] = useState('')
+  const [message, setMessage] = useState('')
+
+  async function run(kind, fn) {
+    setBusy(kind)
+    setMessage('')
+    try {
+      await fn()
+    } catch (err) {
+      setMessage(err.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const a = application
+  const contacts = [
+    { icon: Mail, label: 'Email', value: a.email, href: `mailto:${a.email}` },
+    a.phone && { icon: Phone, label: 'Phone', value: a.phone, href: `tel:${a.phone.replace(/\s/g, '')}` },
+    a.whatsapp && { icon: MessageCircle, label: 'WhatsApp', value: a.whatsapp, href: `https://wa.me/${digits(a.whatsapp)}` },
+    a.telegram && { icon: Send, label: 'Telegram', value: a.telegram, href: `https://t.me/${a.telegram.replace(/^@/, '')}` },
+  ].filter(Boolean)
+
+  return (
+    <Drawer
+      title={a.name}
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            className="btn btn--outline btn--danger"
+            disabled={busy === 'delete'}
+            onClick={() => {
+              if (!window.confirm(`Delete ${a.name}'s application and resume? This cannot be undone.`)) return
+              run('delete', async () => {
+                await adminDeleteApplication(a._id)
+                onDeleted()
+              })
+            }}
+          >
+            <Trash2 size={15} /> Delete
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={busy === 'resume'}
+            onClick={() => run('resume', () => downloadResume(a._id))}
+          >
+            <Download size={15} /> {busy === 'resume' ? 'Preparing…' : 'Download resume'}
+          </button>
+        </>
+      }
+    >
+      <div className="applicant">
+        <p className="admin-sub">
+          Applied for <strong>{a.jobTitle}</strong> · {formatDate(a.createdAt)}
+        </p>
+
+        <Field label="Status" name="drawer-status">
+          <StatusSelect
+            id="drawer-status"
+            value={a.status}
+            onChange={(status) => run('status', async () => onUpdated(await adminUpdateApplication(a._id, { status })))}
+          />
+        </Field>
+
+        <dl className="applicant__facts">
+          <div>
+            <dt>Country</dt>
+            <dd>{a.country}</dd>
+          </div>
+          <div>
+            <dt>Work authorization</dt>
+            <dd>{a.workAuthorization}</dd>
+          </div>
+          <div>
+            <dt>Languages</dt>
+            <dd>{a.languages?.join(', ') || '–'}</dd>
+          </div>
+          <div>
+            <dt>Resume</dt>
+            <dd>
+              {a.resume?.originalName} ({Math.max(1, Math.round((a.resume?.size || 0) / 1024))} KB)
+            </dd>
+          </div>
+        </dl>
+
+        <ul className="applicant__contacts">
+          {contacts.map(({ icon: Icon, label: name, value, href }) => (
+            <li key={name}>
+              <Icon size={16} aria-hidden="true" />
+              <span className="label">{name}</span>
+              <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer">
+                {value}
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        {a.contactInfo && (
+          <div>
+            <h3 className="applicant__heading">Other contact info</h3>
+            <p className="applicant__text">{a.contactInfo}</p>
+          </div>
+        )}
+
+        <Field label="Internal notes" name="notes" hint="Only visible to admins.">
+          <textarea id="notes" className="input" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <div>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={busy === 'notes' || notes === (a.notes || '')}
+            onClick={() => run('notes', async () => onUpdated(await adminUpdateApplication(a._id, { notes })))}
+          >
+            {busy === 'notes' ? 'Saving…' : 'Save notes'}
+          </button>
+        </div>
+
+        {message && (
+          <p className="form-status form-status--error" role="alert">
+            {message}
+          </p>
+        )}
+      </div>
+    </Drawer>
+  )
+}
+
+export default function ApplicantsPanel({ onChange }) {
+  const [search, setSearch] = useState('')
+  const [job, setJob] = useState('')
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState(null)
+  const [error, setError] = useState('')
+  const q = useDebounced(search)
+
+  useEffect(() => setPage(1), [q, job, status])
+
+  const jobs = useAsync(() => adminListJobs(), [])
+  const list = useAsync(
+    () => adminListApplications({ q, job, status, page, limit: PAGE_SIZE }),
+    [q, job, status, page],
+  )
+  const items = list.data?.data || []
+  const pagination = list.data?.pagination
+
+  function replaceItem(updated) {
+    list.setData({ ...list.data, data: items.map((i) => (i._id === updated._id ? { ...i, ...updated } : i)) })
+    if (selected?._id === updated._id) setSelected((s) => ({ ...s, ...updated }))
+    onChange?.()
+  }
+
+  async function quickStatus(application, next) {
+    setError('')
+    try {
+      replaceItem(await adminUpdateApplication(application._id, { status: next }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <section className="admin-panel">
+      <div className="admin-filters">
+        <input
+          type="search"
+          className="input"
+          placeholder="Search name, email, country, language…"
+          aria-label="Search applicants"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select className="input" aria-label="Filter by job" value={job} onChange={(e) => setJob(e.target.value)}>
+          <option value="">All jobs</option>
+          <option value="open">Open applications</option>
+          {(jobs.data || []).map((j) => (
+            <option key={j._id} value={j._id}>
+              {j.title}
+              {j.status !== 'open' ? ` (${j.status})` : ''}
+            </option>
+          ))}
+        </select>
+        <select className="input" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {APPLICATION_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {label(s)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {error && <p className="form-status form-status--error">{error}</p>}
+      {list.error && <p className="form-status form-status--error">{list.error.message}</p>}
+      {list.loading && !list.data && <p className="muted-note">Loading applicants…</p>}
+      {list.data && items.length === 0 && <p className="muted-note">No applicants match these filters.</p>}
+
+      {items.length > 0 && (
+        <div className={`admin-table-wrap${list.loading ? ' is-loading' : ''}`}>
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Applicant</th>
+                <th>Job</th>
+                <th>Country</th>
+                <th>Languages</th>
+                <th>Status</th>
+                <th>Applied</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((a) => (
+                <tr key={a._id}>
+                  <td>
+                    <button type="button" className="link-button" onClick={() => setSelected(a)}>
+                      {a.name}
+                    </button>
+                    <div className="admin-sub">{a.email}</div>
+                  </td>
+                  <td>{a.jobTitle}</td>
+                  <td>{a.country}</td>
+                  <td>{a.languages?.join(', ')}</td>
+                  <td>
+                    <StatusSelect value={a.status} label={`Status for ${a.name}`} onChange={(next) => quickStatus(a, next)} />
+                  </td>
+                  <td>{new Date(a.createdAt).toLocaleDateString()}</td>
+                  <td>
+                    <div className="admin-actions">
+                      <button type="button" className="icon-btn" onClick={() => setSelected(a)} aria-label={`View ${a.name}`}>
+                        <Eye size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => downloadResume(a._id).catch((err) => setError(err.message))}
+                        aria-label={`Download ${a.name}'s resume`}
+                      >
+                        <Download size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {pagination && pagination.pages > 1 && (
+        <div className="admin-pager">
+          <button type="button" className="btn btn--outline btn--sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </button>
+          <span className="muted-note">
+            Page {pagination.page} of {pagination.pages} · {pagination.total} applicants
+          </span>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            disabled={page >= pagination.pages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      {selected && (
+        <ApplicantDrawer
+          key={selected._id}
+          application={selected}
+          onClose={() => setSelected(null)}
+          onUpdated={replaceItem}
+          onDeleted={() => {
+            setSelected(null)
+            list.reload()
+            onChange?.()
+          }}
+        />
+      )}
+    </section>
+  )
+}

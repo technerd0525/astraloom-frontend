@@ -1,205 +1,73 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, Briefcase, CheckCircle2, FileText, Link2, User } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { PageHero, SectionHead, usePageTitle } from '../components/ui'
-import {
-  ConsentCheckbox,
-  Field,
-  SubmitError,
-  isEmail,
-  isUrl,
-  submitForm,
-  useForm,
-} from '../components/forms'
-import {
-  availabilityOptions,
-  experienceLevels,
-  hiringSteps,
-  openApplication,
-  perks,
-  roles,
-} from '../data/careers'
+import ApplicationForm from '../components/ApplicationForm'
+import { getJobs } from '../api/client'
+import { useAsync } from '../hooks/useAsync'
+import { hiringSteps, jobTags, perks, postedLabel } from '../data/careers'
 
-const positions = [...roles, openApplication]
-
-const initialValues = {
-  firstName: '',
-  lastName: '',
-  email: '',
-  phone: '',
-  location: '',
-  position: '',
-  experience: '',
-  availability: availabilityOptions[0],
-  skills: '',
-  github: '',
-  linkedin: '',
-  portfolio: '',
-  coverLetter: '',
-  consent: false,
+function postingText(job) {
+  const text = (job.summary || job.description || '').replace(/\s+/g, ' ').trim()
+  if (text.length <= 240) return text
+  return `${text.slice(0, 237)}…`
 }
 
-function validate(v) {
-  const e = {}
-  if (!v.firstName.trim()) e.firstName = 'Please enter your first name.'
-  if (!v.lastName.trim()) e.lastName = 'Please enter your last name.'
-  if (!v.email.trim()) e.email = 'Please enter your email address.'
-  else if (!isEmail(v.email)) e.email = 'Please enter a valid email address.'
-  if (!v.position) e.position = 'Please choose a position.'
-  if (!v.experience) e.experience = 'Please choose your experience level.'
-  if (!v.availability) e.availability = 'Please choose your availability.'
-  if (!v.skills.trim()) e.skills = 'Please list a few of your technical skills.'
-  for (const key of ['github', 'linkedin', 'portfolio']) {
-    if (v[key].trim() && !isUrl(v[key])) e[key] = 'Please enter a full URL starting with https://'
-  }
-  if (v.coverLetter.trim().length < 30) e.coverLetter = 'Please write at least a few sentences (30+ characters).'
-  if (!v.consent) e.consent = 'Please agree so we can process your application.'
-  return e
-}
+function OpenRoles() {
+  const { data: jobs, error, loading, reload } = useAsync(() => getJobs(), [])
 
-function ApplicationForm({ requested }) {
-  const form = useForm(initialValues, validate)
-  const { bind, errors, status, setField } = form
-
-  useEffect(() => {
-    if (requested) setField('position', requested.id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requested])
-
-  if (status === 'success') {
+  if (loading) {
     return (
-      <div className="card form-card success-panel" role="status">
-        <CheckCircle2 size={40} aria-hidden="true" />
-        <h3>Application sent</h3>
-        <p>Thanks for applying. We read every application and will reply by email.</p>
-        <button type="button" className="btn btn--outline" onClick={form.reset}>
-          Send another application
+      <p className="muted-note" role="status">
+        Loading open roles…
+      </p>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="card role role--muted">
+        <div>
+          <h3>We couldn't load our open roles</h3>
+          <p>Please try again in a moment, or send an open application below.</p>
+        </div>
+        <button type="button" className="btn btn--outline" onClick={reload}>
+          Try again
         </button>
       </div>
     )
   }
 
   return (
-    <form
-      className="card form-card form"
-      noValidate
-      onSubmit={(e) => form.handleSubmit(e, (values) => submitForm('job-application', values))}
-    >
-      <fieldset className="form-section">
-        <legend>
-          <User size={18} aria-hidden="true" /> Personal information
-        </legend>
-        <div className="form-row">
-          <Field label="First name" name="firstName" required error={errors.firstName}>
-            <input className="input" autoComplete="given-name" placeholder="Enter your first name" {...bind('firstName')} />
-          </Field>
-          <Field label="Last name" name="lastName" required error={errors.lastName}>
-            <input className="input" autoComplete="family-name" placeholder="Enter your last name" {...bind('lastName')} />
-          </Field>
-        </div>
-        <div className="form-row">
-          <Field label="Email address" name="email" required error={errors.email}>
-            <input className="input" type="email" autoComplete="email" placeholder="your.email@example.com" {...bind('email')} />
-          </Field>
-          <Field label="Phone number" name="phone" error={errors.phone}>
-            <input className="input" type="tel" autoComplete="tel" placeholder="+63 900 000 0000" {...bind('phone')} />
-          </Field>
-        </div>
-        <Field label="Location" name="location" error={errors.location}>
-          <input className="input" autoComplete="address-level2" placeholder="City, Country" {...bind('location')} />
-        </Field>
-      </fieldset>
-
-      <fieldset className="form-section">
-        <legend>
-          <Briefcase size={18} aria-hidden="true" /> Professional information
-        </legend>
-        <div className="form-row">
-          <Field label="Desired position" name="position" required error={errors.position}>
-            <select className="input" {...bind('position')}>
-              <option value="">Select a position</option>
-              {positions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
+    <>
+      {jobs.length === 0 && (
+        <p className="muted-note">There are no open roles right now, but we still want to hear from you.</p>
+      )}
+      {jobs.map((job, i) => (
+        <article key={job.id} className="card role">
+          <div>
+            <h3>{job.title}</h3>
+            {postedLabel(job) && <p className="role__date">Posted {postedLabel(job)}</p>}
+            <ul className="tags">
+              {jobTags(job).map((t) => (
+                <li key={t} className="tag">
+                  {t}
+                </li>
               ))}
-            </select>
-          </Field>
-          <Field label="Years of experience" name="experience" required error={errors.experience}>
-            <select className="input" {...bind('experience')}>
-              <option value="">Select experience level</option>
-              {experienceLevels.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <div className="form-row">
-          <Field label="Availability" name="availability" required error={errors.availability}>
-            <select className="input" {...bind('availability')}>
-              {availabilityOptions.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Technical skills" name="skills" required error={errors.skills}>
-            <input className="input" placeholder="React, Node.js, Python, AWS, etc." {...bind('skills')} />
-          </Field>
-        </div>
-      </fieldset>
-
-      <fieldset className="form-section">
-        <legend>
-          <Link2 size={18} aria-hidden="true" /> Portfolio &amp; links
-        </legend>
-        <Field label="GitHub profile" name="github" error={errors.github}>
-          <input className="input" type="url" placeholder="https://github.com/yourusername" {...bind('github')} />
-        </Field>
-        <Field label="LinkedIn profile" name="linkedin" error={errors.linkedin}>
-          <input className="input" type="url" placeholder="https://linkedin.com/in/yourprofile" {...bind('linkedin')} />
-        </Field>
-        <Field label="Portfolio website" name="portfolio" error={errors.portfolio}>
-          <input className="input" type="url" placeholder="https://yourportfolio.com" {...bind('portfolio')} />
-        </Field>
-      </fieldset>
-
-      <fieldset className="form-section">
-        <legend>
-          <FileText size={18} aria-hidden="true" /> Cover letter
-        </legend>
-        <Field
-          label="Tell us about yourself and why you want to join AstraLoom"
-          name="coverLetter"
-          required
-          error={errors.coverLetter}
-        >
-          <textarea
-            className="input"
-            rows={6}
-            placeholder="Share your passion for technology, relevant experience, and what you can bring to our team..."
-            {...bind('coverLetter')}
-          />
-        </Field>
-        <ConsentCheckbox form={form} />
-      </fieldset>
-
-      {status === 'error' && <SubmitError />}
-
-      <button type="submit" className="btn btn--primary btn--block" disabled={status === 'submitting'}>
-        {status === 'submitting' ? 'Sending…' : 'Submit application'} <ArrowRight size={16} />
-      </button>
-    </form>
+            </ul>
+            {postingText(job) && <p>{postingText(job)}</p>}
+            {job.salaryRange && <p className="role__salary">{job.salaryRange}</p>}
+          </div>
+          <Link to={`/join/${job.slug}`} className={`btn ${i === 0 ? 'btn--primary' : 'btn--outline'}`}>
+            View &amp; apply <ArrowRight size={16} />
+          </Link>
+        </article>
+      ))}
+    </>
   )
 }
 
 export default function JoinUs() {
   usePageTitle('Join us')
-  const [requested, setRequested] = useState(null)
-
-  function applyFor(position) {
-    // A new object each time so choosing the same role twice still updates the form.
-    setRequested({ id: position.id })
-    document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth' })
-  }
 
   return (
     <>
@@ -219,28 +87,7 @@ export default function JoinUs() {
         <div className="container">
           <h2 className="h2 section-title">Open roles</h2>
           <div className="roles">
-            {roles.map((role) => (
-              <article key={role.id} className="card role">
-                <div>
-                  <h3>{role.title}</h3>
-                  <ul className="tags">
-                    {role.tags.map((t) => (
-                      <li key={t} className="tag">
-                        {t}
-                      </li>
-                    ))}
-                  </ul>
-                  <p>{role.description}</p>
-                </div>
-                <button
-                  type="button"
-                  className={`btn ${role.primary ? 'btn--primary' : 'btn--outline'}`}
-                  onClick={() => applyFor(role)}
-                >
-                  {role.cta} {role.primary && <ArrowRight size={16} />}
-                </button>
-              </article>
-            ))}
+            <OpenRoles />
             <article className="card role role--muted">
               <div>
                 <h3>Don't see your role?</h3>
@@ -249,9 +96,9 @@ export default function JoinUs() {
                   developers and designers.
                 </p>
               </div>
-              <button type="button" className="btn btn--outline" onClick={() => applyFor(openApplication)}>
+              <a href="#apply" className="btn btn--outline">
                 Apply now
-              </button>
+              </a>
             </article>
           </div>
         </div>
@@ -290,11 +137,11 @@ export default function JoinUs() {
         <div className="container">
           <div className="form-wrap">
             <SectionHead
-              eyebrow="Apply"
-              title="Join our team"
-              lead="Tell us about yourself and the work you enjoy. Fields marked * are required."
+              eyebrow="Open application"
+              title="Don't see your role? Apply anyway"
+              lead="Tell us about yourself and attach your resume. Fields marked * are required."
             />
-            <ApplicationForm requested={requested} />
+            <ApplicationForm />
           </div>
         </div>
       </section>

@@ -1,0 +1,184 @@
+// Talks to the AstraLoom careers API (astraloom_backend).
+// In development Vite proxies /api to the local backend; in production set
+// VITE_API_URL to the deployed API, e.g. https://api.astraloom.pro/api
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
+const TOKEN_KEY = 'astraloom_admin_token'
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token)
+export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
+
+export function isTokenValid(token = getToken()) {
+  if (!token) return false
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now()
+  } catch {
+    return false
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message, status, details) {
+    super(message)
+    this.status = status
+    this.details = details
+  }
+}
+
+async function request(path, { method = 'GET', body, auth = false } = {}) {
+  const headers = { Accept: 'application/json' }
+  if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
+  if (auth) {
+    const token = getToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+  }
+
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError('Could not reach the server. Please check your connection and try again.', 0)
+  }
+
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    // fall through to the status check below
+  }
+
+  if (!response.ok || data?.success === false) {
+    if (auth && response.status === 401) {
+      clearToken()
+      window.dispatchEvent(new Event('astraloom:logout'))
+    }
+    throw new ApiError(data?.error || `Request failed (${response.status})`, response.status, data?.details)
+  }
+  return data
+}
+
+const qs = (params = {}) => {
+  const search = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') search.set(k, String(v))
+  }
+  const s = search.toString()
+  return s ? `?${s}` : ''
+}
+
+// ---------- Public ----------
+export async function getJobs(params) {
+  return (await request(`/jobs${qs(params)}`)).data
+}
+
+export async function getJob(slug) {
+  return (await request(`/jobs/${encodeURIComponent(slug)}`)).data
+}
+
+// formData must contain the applicant fields plus a `resume` file.
+export async function applyToJob(jobId, formData) {
+  return (await request(`/jobs/${jobId}/apply`, { method: 'POST', body: formData })).data
+}
+
+export async function applyOpen(formData) {
+  return (await request('/applications', { method: 'POST', body: formData })).data
+}
+
+// ---------- Auth ----------
+export async function login(email, password) {
+  const { data } = await request('/auth/login', { method: 'POST', body: { email, password } })
+  setToken(data.token)
+  return data.admin
+}
+
+export async function getMe() {
+  return (await request('/auth/me', { auth: true })).data
+}
+
+export function logout() {
+  clearToken()
+  window.dispatchEvent(new Event('astraloom:logout'))
+}
+
+// ---------- Admin ----------
+export async function getStats() {
+  return (await request('/admin/stats', { auth: true })).data
+}
+
+export async function adminListJobs(params) {
+  return (await request(`/admin/jobs${qs(params)}`, { auth: true })).data
+}
+
+export async function adminCreateJob(job) {
+  return (await request('/admin/jobs', { method: 'POST', body: job, auth: true })).data
+}
+
+export async function adminUpdateJob(id, changes) {
+  return (await request(`/admin/jobs/${id}`, { method: 'PATCH', body: changes, auth: true })).data
+}
+
+export async function adminDeleteJob(id) {
+  return request(`/admin/jobs/${id}`, { method: 'DELETE', auth: true })
+}
+
+// Returns { data, pagination }
+export async function adminListApplications(params) {
+  return request(`/admin/applications${qs(params)}`, { auth: true })
+}
+
+export async function adminGetApplication(id) {
+  return (await request(`/admin/applications/${id}`, { auth: true })).data
+}
+
+export async function adminUpdateApplication(id, changes) {
+  return (await request(`/admin/applications/${id}`, { method: 'PATCH', body: changes, auth: true })).data
+}
+
+export async function adminDeleteApplication(id) {
+  return (await request(`/admin/applications/${id}`, { method: 'DELETE', auth: true })).data
+}
+
+// The file is private, so the browser download has to carry the admin token.
+export async function downloadResume(id) {
+  const token = getToken()
+  let response
+  try {
+    response = await fetch(`${API_BASE}/admin/applications/${id}/resume`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  } catch {
+    throw new ApiError('Could not reach the server. Please check your connection and try again.', 0)
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearToken()
+      window.dispatchEvent(new Event('astraloom:logout'))
+    }
+    let message = `Request failed (${response.status})`
+    try {
+      const data = await response.json()
+      if (data?.error) message = data.error
+    } catch {
+      // The failure may not be JSON.
+    }
+    throw new ApiError(message, response.status)
+  }
+
+  const blob = await response.blob()
+  const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = match?.[1] || 'resume'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}

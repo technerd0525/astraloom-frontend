@@ -1,24 +1,4 @@
-export const roles = [
-  {
-    id: 'tech-contractor',
-    title: 'Tech Contractor',
-    tags: ['Part-time', 'Remote', 'Contractor'],
-    description:
-      'Support client communication and project coordination, take part in technical discussions, and grow your skills alongside our development team. Starts with a 15 to 30 day onboarding.',
-    cta: 'Apply',
-    primary: true,
-  },
-  {
-    id: 'software-engineer',
-    title: 'Intermediate Software Engineer',
-    tags: ['Remote', 'Engineering'],
-    description:
-      'Build and ship features across web and backend projects. Open to strong contractors who have proven themselves over their first months with us.',
-    cta: 'Ask about this role',
-  },
-]
-
-export const openApplication = { id: 'open', title: 'Open application' }
+// Open roles are managed in the admin dashboard and loaded from the API.
 
 export const perks = [
   { title: 'Remote and flexible', text: 'Set your own general schedule around agreed meetings and deadlines.' },
@@ -34,5 +14,36 @@ export const hiringSteps = [
   { title: 'Onboarding', text: 'A 15 to 30 day onboarding where you meet the team and join your first projects.' },
 ]
 
-export const experienceLevels = ['Less than 1 year', '1 to 2 years', '3 to 5 years', '6+ years']
-export const availabilityOptions = ['Full-time', 'Part-time', 'Contract / project-based']
+export const workAuthorizationOptions = [
+  'Citizen or permanent resident of my country',
+  'Authorized to work as a remote contractor',
+  'Valid work visa or permit',
+  'Need visa sponsorship',
+  'Other (explain in contact info)',
+]
+
+export const employmentTypeLabels = {
+  'full-time': 'Full-time',
+  'part-time': 'Part-time',
+  contract: 'Contract',
+  freelance: 'Freelance',
+  internship: 'Internship',
+}
+
+export function postedLabel(job) {
+  const value = job?.publishedAt || job?.createdAt
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+// Short labels shown as tags on job cards and the job page.
+export function jobTags(job) {
+  const tags = [employmentTypeLabels[job.employmentType], job.remote ? 'Remote' : job.location, job.department]
+  if (job.remote && job.location && job.location.toLowerCase() !== 'remote') tags.push(job.location)
+  return [...new Set([...tags, ...(job.tags || [])].filter(Boolean))]
+}
+
+export const RESUME_ACCEPT = '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+export const RESUME_MAX_MB = 5
