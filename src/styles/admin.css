@@ -269,8 +269,15 @@
 
 .input--compact {
   width: auto;
-  padding: 6px 10px;
+  height: 34px;
+  padding: 0 10px;
   font-size: 13px;
+  line-height: 34px;
+}
+
+select.input--compact {
+  padding-right: 28px;
+  background-position: right 8px center;
 }
 
 .status-select--new {

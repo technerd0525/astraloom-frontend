@@ -131,7 +131,7 @@ export default function ApplicationForm({ job }) {
           <Field label="Email address" name="email" required error={errors.email}>
             <input className="input" type="email" autoComplete="email" placeholder="your.email@example.com" {...bind('email')} />
           </Field>
-          <Field label="Phone number" name="phone" required error={errors.phone} hint="Include the country code, for example +63 900 000 0000.">
+          <Field label="Phone number" name="phone" required error={errors.phone}>
             <input className="input" type="tel" autoComplete="tel" inputMode="tel" placeholder="+63 900 000 0000" {...bind('phone')} />
           </Field>
         </div>
