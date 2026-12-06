@@ -1,6 +1,6 @@
-// Talks to the AstraLoom careers API (astraloom_backend).
-// In development Vite proxies /api to the local backend; in production set
-// VITE_API_URL to the deployed API, e.g. https://api.astraloom.pro/api
+// Talks to the AstraLoom careers API.
+// In development Vite proxies /api to http://179.197.86.236:5000.
+// In a production build set VITE_API_URL to http://179.197.86.236:5000/api.
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
 const TOKEN_KEY = 'astraloom_admin_token'
