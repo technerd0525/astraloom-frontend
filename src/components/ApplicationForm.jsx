@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, FileText, MessageCircle, Upload, User, X } from 'lucide-react'
 import CountryInput from './CountryInput'
 import { ConsentCheckbox, Field, SubmitError, isEmail, phoneError, useForm } from './forms'
 import { applyOpen, applyToJob } from '../api/client'
 import { RESUME_ACCEPT, RESUME_MAX_MB, workAuthorizationOptions } from '../data/careers'
 import { countrySet } from '../data/countries'
+import { site } from '../site'
 
 const initialValues = {
   name: '',
@@ -42,26 +44,115 @@ function validate(v) {
   return e
 }
 
-function toFormData(values) {
+function toFormData(values, source) {
   const fd = new FormData()
   for (const key of ['name', 'country', 'workAuthorization', 'email', 'phone', 'whatsapp', 'telegram', 'contactInfo', 'languages', 'website']) {
     fd.append(key, values[key].trim())
   }
+  fd.append('consent', values.consent ? 'true' : 'false')
+  fd.append('source', source)
+  fd.append('idempotencyKey', crypto.randomUUID())
   fd.append('resume', values.resume)
   return fd
 }
 
 const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
+const SOURCES = new Set(['website', 'linkedin', 'referral', 'other'])
+
+function formatSubmitted(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function ConfirmationEmail({ receipt }) {
+  const [copied, setCopied] = useState('')
+  const mail = receipt?.emailConfirmation
+  if (!mail) return null
+
+  async function copy(kind, text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(kind)
+    } catch {
+      setCopied('error')
+    }
+  }
+
+  return (
+    <div className="confirm-email">
+      <h3>Help us reach you</h3>
+      <p>
+        Thank you for applying to {site.name}. To help ensure you receive interview invitations and recruitment updates,
+        please send us a quick confirmation email from your own account.
+      </p>
+      <dl className="confirm-email__facts">
+        <div>
+          <dt>Name</dt>
+          <dd>{receipt.candidateName}</dd>
+        </div>
+        <div>
+          <dt>Position</dt>
+          <dd>{receipt.jobTitle}</dd>
+        </div>
+        <div>
+          <dt>Reference</dt>
+          <dd>{receipt.reference}</dd>
+        </div>
+        <div>
+          <dt>Submitted</dt>
+          <dd>{formatSubmitted(receipt.submittedAt)}</dd>
+        </div>
+        <div>
+          <dt>Recruitment email</dt>
+          <dd>{mail.recruitmentEmail}</dd>
+        </div>
+      </dl>
+      <div className="btn-row">
+        <a className="btn btn--primary btn--sm" href={mail.gmail} target="_blank" rel="noreferrer">
+          Send with Gmail
+        </a>
+        <a className="btn btn--outline btn--sm" href={mail.outlook} target="_blank" rel="noreferrer">
+          Send with Outlook
+        </a>
+        <a className="btn btn--outline btn--sm" href={mail.mailto}>
+          Open email app
+        </a>
+      </div>
+      <div className="btn-row">
+        <button type="button" className="btn btn--outline btn--sm" onClick={() => copy('message', `Subject: ${mail.subject}\n\n${mail.body}`)}>
+          Copy email message
+        </button>
+        <button type="button" className="btn btn--outline btn--sm" onClick={() => copy('address', mail.recruitmentEmail)}>
+          Copy recruitment email
+        </button>
+      </div>
+      {copied === 'message' && <p className="field__hint">Email message copied.</p>}
+      {copied === 'address' && <p className="field__hint">Recruitment email copied.</p>}
+      {copied === 'error' && <p className="field__hint">Copy did not work in this browser. You can still use the email buttons.</p>}
+      <p className="field__hint">
+        Opening a draft does not confirm the email. Send it yourself. Your application is already submitted either way.
+      </p>
+    </div>
+  )
+}
 
 // `job` is the job post being applied for; leave it out for an open application.
 export default function ApplicationForm({ job }) {
   const form = useForm(initialValues, validate, job ? `astraloom-apply:${job.id}` : 'astraloom-apply:open')
   const { bind, errors, status, values, setField } = form
   const fileRef = useRef(null)
+  const [receipt, setReceipt] = useState(null)
+  const [params] = useSearchParams()
+  const source = SOURCES.has(params.get('source')) ? params.get('source') : 'website'
 
   function send(v) {
-    const fd = toFormData(v)
-    return job ? applyToJob(job.id, fd) : applyOpen(fd)
+    const fd = toFormData(v, source)
+    const request = job ? applyToJob(job.id, fd) : applyOpen(fd)
+    return request.then((data) => {
+      setReceipt(data)
+      return data
+    })
   }
 
   function clearResume() {
@@ -77,7 +168,8 @@ export default function ApplicationForm({ job }) {
         <p>
           Thanks for applying{job ? ` for ${job.title}` : ''}. We read every application and will reply by email.
         </p>
-        <button type="button" className="btn btn--outline" onClick={form.reset}>
+        <ConfirmationEmail receipt={receipt} />
+        <button type="button" className="btn btn--outline" onClick={() => { setReceipt(null); form.reset() }}>
           Send another application
         </button>
       </div>

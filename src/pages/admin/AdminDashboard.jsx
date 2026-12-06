@@ -6,6 +6,7 @@ import { getStats, logout } from '../../api/client'
 import { useAsync } from '../../hooks/useAsync'
 import ApplicantsPanel from './ApplicantsPanel'
 import JobsPanel from './JobsPanel'
+import TeamPanel from './TeamPanel'
 import '../../styles/admin.css'
 
 const TABS = [
@@ -20,6 +21,8 @@ function Stats({ stats }) {
     { label: 'Total applicants', value: apps?.total ?? 0 },
     { label: 'New (unreviewed)', value: apps?.byStatus?.new ?? 0 },
     { label: 'Last 7 days', value: apps?.lastWeek ?? 0 },
+    { label: 'Email confirmed', value: apps?.emailConfirmed ?? 0 },
+    { label: 'Email pending', value: apps?.emailPending ?? 0 },
   ]
   return (
     <div className="admin-stats">
@@ -37,7 +40,8 @@ export default function AdminDashboard() {
   usePageTitle('Dashboard')
   const { admin } = useOutletContext()
   const [params, setParams] = useSearchParams()
-  const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'applicants'
+  const tabs = admin.role === 'ADMIN' || admin.role === 'SUPER_ADMIN' ? [...TABS, { id: 'team', label: 'Team' }] : TABS
+  const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'applicants'
   const stats = useAsync(() => getStats(), [])
 
   return (
@@ -62,7 +66,7 @@ export default function AdminDashboard() {
         <Stats stats={stats.data} />
 
         <div className="admin-tabs" role="tablist" aria-label="Dashboard sections">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -77,11 +81,9 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {tab === 'applicants' ? (
-          <ApplicantsPanel onChange={stats.reload} />
-        ) : (
-          <JobsPanel onChange={stats.reload} />
-        )}
+        {tab === 'applicants' && <ApplicantsPanel onChange={stats.reload} />}
+        {tab === 'jobs' && <JobsPanel onChange={stats.reload} />}
+        {tab === 'team' && <TeamPanel currentUserId={admin.id} actorRole={admin.role} />}
       </main>
     </div>
   )

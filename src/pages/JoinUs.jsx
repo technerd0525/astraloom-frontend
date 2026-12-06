@@ -1,10 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { PageHero, SectionHead, usePageTitle } from '../components/ui'
 import ApplicationForm from '../components/ApplicationForm'
-import { getJobs } from '../api/client'
+import { getDepartments, getJobs } from '../api/client'
 import { useAsync } from '../hooks/useAsync'
-import { hiringSteps, jobTags, perks, postedLabel } from '../data/careers'
+import { employmentTypeLabels, hiringSteps, jobTags, perks, postedLabel } from '../data/careers'
 
 function postingText(job) {
   const text = (job.summary || job.description || '').replace(/\s+/g, ' ').trim()
@@ -12,33 +13,98 @@ function postingText(job) {
   return `${text.slice(0, 237)}…`
 }
 
-function OpenRoles() {
-  const { data: jobs, error, loading, reload } = useAsync(() => getJobs(), [])
+function useDebounced(value, ms = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return debounced
+}
 
-  if (loading) {
+function OpenRoles() {
+  const [search, setSearch] = useState('')
+  const [department, setDepartment] = useState('')
+  const [employmentType, setEmploymentType] = useState('')
+  const [workplace, setWorkplace] = useState('')
+  const q = useDebounced(search.trim())
+  const departments = useAsync(() => getDepartments(), [])
+  const { data: jobs, error, loading, reload } = useAsync(
+    () =>
+      getJobs({
+        q,
+        department,
+        employmentType,
+        remote: workplace === 'remote' ? 'true' : workplace === 'onsite' ? 'false' : undefined,
+      }),
+    [q, department, employmentType, workplace],
+  )
+
+  const filters = (
+    <div className="role-filters">
+      <input
+        className="input"
+        type="search"
+        placeholder="Search roles"
+        aria-label="Search roles"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <select className="input" aria-label="Department" value={department} onChange={(e) => setDepartment(e.target.value)}>
+        <option value="">All departments</option>
+        {(departments.data || []).map((item) => (
+          <option key={item.id} value={item.name}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <select className="input" aria-label="Employment type" value={employmentType} onChange={(e) => setEmploymentType(e.target.value)}>
+        <option value="">All types</option>
+        {Object.entries(employmentTypeLabels).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select className="input" aria-label="Workplace" value={workplace} onChange={(e) => setWorkplace(e.target.value)}>
+        <option value="">Remote and on-site</option>
+        <option value="remote">Remote</option>
+        <option value="onsite">On-site</option>
+      </select>
+    </div>
+  )
+
+  if (loading && !jobs) {
     return (
-      <p className="muted-note" role="status">
-        Loading open roles…
-      </p>
+      <>
+        {filters}
+        <p className="muted-note" role="status">
+          Loading open roles…
+        </p>
+      </>
     )
   }
 
   if (error) {
     return (
-      <div className="card role role--muted">
-        <div>
-          <h3>We couldn't load our open roles</h3>
-          <p>Please try again in a moment, or send an open application below.</p>
+      <>
+        {filters}
+        <div className="card role role--muted">
+          <div>
+            <h3>We couldn't load our open roles</h3>
+            <p>Please try again in a moment, or send an open application below.</p>
+          </div>
+          <button type="button" className="btn btn--outline" onClick={reload}>
+            Try again
+          </button>
         </div>
-        <button type="button" className="btn btn--outline" onClick={reload}>
-          Try again
-        </button>
-      </div>
+      </>
     )
   }
 
   return (
     <>
+      {filters}
       {jobs.length === 0 && (
         <p className="muted-note">There are no open roles right now, but we still want to hear from you.</p>
       )}

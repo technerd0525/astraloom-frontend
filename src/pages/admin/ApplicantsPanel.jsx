@@ -12,6 +12,11 @@ import {
 import { useAsync } from '../../hooks/useAsync'
 
 export const APPLICATION_STATUSES = ['new', 'reviewing', 'shortlisted', 'interview', 'rejected', 'hired']
+const EMAIL_CONFIRMATION = [
+  ['NOT_RECEIVED', 'Not received'],
+  ['RECEIVED', 'Received'],
+  ['MANUALLY_VERIFIED', 'Manually verified'],
+]
 const PAGE_SIZE = 20
 
 const label = (s) => s[0].toUpperCase() + s.slice(1)
@@ -133,6 +138,14 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted }) {
               {a.resume?.originalName} ({Math.max(1, Math.round((a.resume?.size || 0) / 1024))} KB)
             </dd>
           </div>
+          <div>
+            <dt>Reference</dt>
+            <dd>{a.reference || '–'}</dd>
+          </div>
+          <div>
+            <dt>Source</dt>
+            <dd>{a.source || 'website'}</dd>
+          </div>
         </dl>
 
         <ul className="applicant__contacts">
@@ -153,6 +166,23 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted }) {
             <p className="applicant__text">{a.contactInfo}</p>
           </div>
         )}
+
+        <Field label="Email confirmation" name="drawer-email" hint="Mark this when the candidate's own email arrives. Opening a draft is not confirmation.">
+          <select
+            id="drawer-email"
+            className="input"
+            value={a.emailConfirmationStatus || 'NOT_RECEIVED'}
+            onChange={(e) =>
+              run('email', async () => onUpdated(await adminUpdateApplication(a._id, { emailConfirmationStatus: e.target.value })))
+            }
+          >
+            {EMAIL_CONFIRMATION.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Field>
 
         <Field label="Internal notes" name="notes" hint="Only visible to admins.">
           <textarea id="notes" className="input" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -182,17 +212,18 @@ export default function ApplicantsPanel({ onChange }) {
   const [search, setSearch] = useState('')
   const [job, setJob] = useState('')
   const [status, setStatus] = useState('')
+  const [emailConfirmation, setEmailConfirmation] = useState('')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
   const q = useDebounced(search)
 
-  useEffect(() => setPage(1), [q, job, status])
+  useEffect(() => setPage(1), [q, job, status, emailConfirmation])
 
   const jobs = useAsync(() => adminListJobs(), [])
   const list = useAsync(
-    () => adminListApplications({ q, job, status, page, limit: PAGE_SIZE }),
-    [q, job, status, page],
+    () => adminListApplications({ q, job, status, emailConfirmation, page, limit: PAGE_SIZE }),
+    [q, job, status, emailConfirmation, page],
   )
   const items = list.data?.data || []
   const pagination = list.data?.pagination
@@ -241,6 +272,14 @@ export default function ApplicantsPanel({ onChange }) {
             </option>
           ))}
         </select>
+        <select className="input" aria-label="Filter by email confirmation" value={emailConfirmation} onChange={(e) => setEmailConfirmation(e.target.value)}>
+          <option value="">All email confirmations</option>
+          {EMAIL_CONFIRMATION.map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error && <p className="form-status form-status--error">{error}</p>}
@@ -270,6 +309,7 @@ export default function ApplicantsPanel({ onChange }) {
                       {a.name}
                     </button>
                     <div className="admin-sub">{a.email}</div>
+                    {a.reference && <div className="admin-sub">{a.reference}</div>}
                   </td>
                   <td>{a.jobTitle}</td>
                   <td>{a.country}</td>

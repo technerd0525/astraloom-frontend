@@ -81,6 +81,10 @@ export async function getJob(slug) {
   return (await request(`/jobs/${encodeURIComponent(slug)}`)).data
 }
 
+export async function getDepartments() {
+  return (await request('/departments')).data
+}
+
 // formData must contain the applicant fields plus a `resume` file.
 export async function applyToJob(jobId, formData) {
   return (await request(`/jobs/${jobId}/apply`, { method: 'POST', body: formData })).data
@@ -102,7 +106,11 @@ export async function getMe() {
 }
 
 export function logout() {
+  const token = getToken()
   clearToken()
+  if (token) {
+    fetch(`${API_BASE}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
+  }
   window.dispatchEvent(new Event('astraloom:logout'))
 }
 
@@ -125,6 +133,22 @@ export async function adminUpdateJob(id, changes) {
 
 export async function adminDeleteJob(id) {
   return request(`/admin/jobs/${id}`, { method: 'DELETE', auth: true })
+}
+
+export async function adminDuplicateJob(id) {
+  return (await request(`/admin/jobs/${id}/duplicate`, { method: 'POST', auth: true })).data
+}
+
+export async function adminListUsers() {
+  return (await request('/admin/users', { auth: true })).data
+}
+
+export async function adminCreateUser(user) {
+  return (await request('/admin/users', { method: 'POST', body: user, auth: true })).data
+}
+
+export async function adminUpdateUser(id, changes) {
+  return (await request(`/admin/users/${id}`, { method: 'PATCH', body: changes, auth: true })).data
 }
 
 // Returns { data, pagination }

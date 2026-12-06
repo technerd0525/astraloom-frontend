@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port: 5173,
       proxy: {
-        '/api': { target: env.VITE_API_PROXY || 'http://127.0.0.1:5000', changeOrigin: true },
+        '/api': { target: env.VITE_API_PROXY || 'http://127.0.0.1:4000', changeOrigin: true },
       },
     },
     preview: { host: '127.0.0.1', port: 4173 },

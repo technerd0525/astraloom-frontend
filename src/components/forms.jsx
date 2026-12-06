@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { site } from '../site'
 
@@ -66,6 +66,7 @@ export function useForm(initial, validate, storageKey) {
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState('idle') // idle | submitting | success | error
   const [submitError, setSubmitError] = useState('')
+  const lock = useRef(false)
 
   useEffect(() => {
     if (!storageKey || status === 'success') return
@@ -98,6 +99,7 @@ export function useForm(initial, validate, storageKey) {
 
   async function handleSubmit(e, send) {
     e.preventDefault()
+    if (lock.current) return
     const found = validate(values)
     setErrors(found)
     const firstInvalid = Object.keys(found)[0]
@@ -105,6 +107,7 @@ export function useForm(initial, validate, storageKey) {
       document.getElementById(firstInvalid)?.focus()
       return
     }
+    lock.current = true
     setStatus('submitting')
     setSubmitError('')
     try {
@@ -113,6 +116,7 @@ export function useForm(initial, validate, storageKey) {
       setStatus('success')
     } catch (err) {
       console.error(err)
+      lock.current = false
       // Only API errors carry a message meant for the visitor.
       setSubmitError(err?.status ? err.message : '')
       setStatus('error')
@@ -120,6 +124,7 @@ export function useForm(initial, validate, storageKey) {
   }
 
   function reset() {
+    lock.current = false
     if (storageKey) sessionStorage.removeItem(storageKey)
     setValues(initial)
     setErrors({})

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Wallet } from 'lucide-react'
 import { Checklist, SectionHead, usePageTitle } from '../components/ui'
@@ -5,12 +6,85 @@ import ApplicationForm from '../components/ApplicationForm'
 import { getJob } from '../api/client'
 import { useAsync } from '../hooks/useAsync'
 import { jobTags, postedLabel } from '../data/careers'
+import { site } from '../site'
 import NotFound from './NotFound'
+
+const SCHEMA_EMPLOYMENT = {
+  'full-time': 'FULL_TIME',
+  'part-time': 'PART_TIME',
+  contract: 'CONTRACTOR',
+  freelance: 'CONTRACTOR',
+  internship: 'INTERN',
+}
+
+function useJobMetadata(job) {
+  useEffect(() => {
+    if (!job) return undefined
+    const url = `${window.location.origin}/join/${job.slug}`
+    const previousCanonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href')
+    const previousDescription = document.querySelector('meta[name="description"]')?.getAttribute('content')
+    let canonical = document.querySelector('link[rel="canonical"]')
+    if (!canonical) {
+      canonical = document.createElement('link')
+      canonical.setAttribute('rel', 'canonical')
+      document.head.appendChild(canonical)
+    }
+    canonical.setAttribute('href', url)
+    let meta = document.querySelector('meta[name="description"]')
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute('name', 'description')
+      document.head.appendChild(meta)
+    }
+    meta.setAttribute('content', (job.summary || job.description || job.title).slice(0, 160))
+
+    const script = document.createElement('script')
+    script.type = 'application/ld+json'
+    script.id = 'jobposting-jsonld'
+    const posting = {
+      '@context': 'https://schema.org',
+      '@type': 'JobPosting',
+      title: job.title,
+      description: [job.summary, job.description].filter(Boolean).join('\n\n') || job.title,
+      datePosted: job.publishedAt || job.createdAt,
+      employmentType: SCHEMA_EMPLOYMENT[job.employmentType] || 'OTHER',
+      directApply: true,
+      identifier: { '@type': 'PropertyValue', name: site.name, value: job.id },
+      hiringOrganization: {
+        '@type': 'Organization',
+        name: site.legalName,
+        sameAs: window.location.origin,
+        email: site.email,
+      },
+      url,
+    }
+    if (job.applicationDeadline) posting.validThrough = job.applicationDeadline
+    if (job.remote) {
+      posting.jobLocationType = 'TELECOMMUTE'
+      posting.applicantLocationRequirements = { '@type': 'Country', name: 'Philippines' }
+    } else {
+      posting.jobLocation = {
+        '@type': 'Place',
+        address: { '@type': 'PostalAddress', addressLocality: job.location || 'Philippines' },
+      }
+    }
+    script.textContent = JSON.stringify(posting)
+    document.head.appendChild(script)
+    return () => {
+      script.remove()
+      if (previousCanonical) canonical.setAttribute('href', previousCanonical)
+      else canonical.remove()
+      if (previousDescription) meta.setAttribute('content', previousDescription)
+      else meta.remove()
+    }
+  }, [job])
+}
 
 export default function JobDetail() {
   const { slug } = useParams()
   const { data: job, error, loading, reload } = useAsync(() => getJob(slug), [slug])
   usePageTitle(job ? job.title : 'Join us')
+  useJobMetadata(job)
 
   if (loading) {
     return (
@@ -49,7 +123,9 @@ export default function JobDetail() {
     Boolean(job.description?.trim()) ||
     job.responsibilities?.length > 0 ||
     job.requirements?.length > 0 ||
-    Boolean(job.salaryRange)
+    job.preferredQualifications?.length > 0 ||
+    Boolean(job.salaryRange) ||
+    Boolean(job.applicationDeadline)
 
   return (
     <>
@@ -97,9 +173,20 @@ export default function JobDetail() {
                 <Checklist items={job.requirements} />
               </div>
             )}
+            {job.preferredQualifications?.length > 0 && (
+              <div>
+                <h2 className="h3">Nice to have</h2>
+                <Checklist items={job.preferredQualifications} />
+              </div>
+            )}
             {job.salaryRange && (
               <p className="job-salary">
                 <Wallet size={16} aria-hidden="true" /> {job.salaryRange}
+              </p>
+            )}
+            {job.applicationDeadline && (
+              <p className="job-posted">
+                Apply by <time dateTime={job.applicationDeadline}>{new Date(job.applicationDeadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time>
               </p>
             )}
             {!hasPost && <p className="muted-note">This role has no extra description yet.</p>}

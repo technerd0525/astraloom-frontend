@@ -262,7 +262,8 @@
   color: var(--accent-light);
 }
 
-.badge--closed {
+.badge--closed,
+.badge--archived {
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-subtle);
 }

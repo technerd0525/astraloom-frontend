@@ -1378,6 +1378,70 @@ select.input {
   margin-top: 24px;
 }
 
+.confirm-email {
+  width: min(100%, 520px);
+  margin: 8px auto 0;
+  text-align: left;
+}
+
+.confirm-email h3,
+.confirm-email p {
+  text-align: center;
+}
+
+.success-panel .confirm-email p {
+  max-width: none;
+}
+
+.confirm-email__facts {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+.confirm-email__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.confirm-email__facts dt {
+  color: var(--text-subtle);
+}
+
+.confirm-email__facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.confirm-email .btn-row {
+  margin-top: 12px;
+}
+
+.success-panel .confirm-email .btn {
+  margin-top: 0;
+}
+
+.confirm-email .field__hint {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.role-filters {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 700px) {
+  .role-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

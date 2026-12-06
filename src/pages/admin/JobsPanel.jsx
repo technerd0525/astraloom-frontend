@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, Files, Pencil, Plus, Trash2 } from 'lucide-react'
 import Drawer from '../../components/admin/Drawer'
 import { Field } from '../../components/forms'
-import { adminCreateJob, adminDeleteJob, adminListJobs, adminUpdateJob } from '../../api/client'
+import { adminCreateJob, adminDeleteJob, adminDuplicateJob, adminListJobs, adminUpdateJob } from '../../api/client'
 import { useAsync } from '../../hooks/useAsync'
 import { employmentTypeLabels } from '../../data/careers'
 
@@ -23,6 +23,9 @@ const emptyJob = {
   description: '',
   responsibilities: '',
   requirements: '',
+  preferredQualifications: '',
+  experienceLevel: '',
+  applicationDeadline: '',
 }
 
 const lines = (text) => text.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -50,6 +53,7 @@ function validateJob(f) {
   for (const [name, label] of [
     ['responsibilities', 'Responsibilities'],
     ['requirements', 'Requirements'],
+    ['preferredQualifications', 'Preferred qualifications'],
   ]) {
     const items = lines(f[name])
     const longLine = items.find((line) => line.length > 500)
@@ -67,6 +71,9 @@ function toForm(job) {
     tags: (job.tags || []).join(', '),
     responsibilities: (job.responsibilities || []).join('\n'),
     requirements: (job.requirements || []).join('\n'),
+    preferredQualifications: (job.preferredQualifications || []).join('\n'),
+    experienceLevel: job.experienceLevel || '',
+    applicationDeadline: job.applicationDeadline ? String(job.applicationDeadline).slice(0, 10) : '',
   }
 }
 
@@ -85,6 +92,9 @@ function toPayload(f) {
     description: f.description.trim(),
     responsibilities: lines(f.responsibilities),
     requirements: lines(f.requirements),
+    preferredQualifications: lines(f.preferredQualifications),
+    experienceLevel: f.experienceLevel.trim(),
+    applicationDeadline: f.applicationDeadline || null,
   }
 }
 
@@ -158,6 +168,7 @@ function JobEditor({ job, onClose, onSaved }) {
               <option value="draft">Draft</option>
               <option value="open">Open</option>
               <option value="closed">Closed</option>
+              <option value="archived">Archived</option>
             </select>
           </Field>
           <Field label="Employment type" name="employmentType" error={fieldErrors.employmentType}>
@@ -190,6 +201,12 @@ function JobEditor({ job, onClose, onSaved }) {
             <input id="tags" className="input" value={form.tags} onChange={set('tags')} />
           </Field>
         </div>
+        <Field label="Experience level" name="experienceLevel" hint="Optional. For example, Mid-level or 3+ years.">
+          <input id="experienceLevel" className="input" value={form.experienceLevel} onChange={set('experienceLevel')} />
+        </Field>
+        <Field label="Application deadline" name="applicationDeadline" hint="Optional. After this date the role stops accepting applications.">
+          <input id="applicationDeadline" className="input" type="date" value={form.applicationDeadline} onChange={set('applicationDeadline')} />
+        </Field>
         <Field label="URL slug" name="slug" error={fieldErrors.slug} hint="Leave empty to generate from the title.">
           <input id="slug" className="input" placeholder="tech-contractor" value={form.slug} onChange={set('slug')} />
         </Field>
@@ -204,6 +221,9 @@ function JobEditor({ job, onClose, onSaved }) {
         </Field>
         <Field label="Requirements" name="requirements" error={fieldErrors.requirements} hint="One per line. Each line can be 500 characters.">
           <textarea id="requirements" className="input" rows={5} value={form.requirements} onChange={set('requirements')} />
+        </Field>
+        <Field label="Preferred qualifications" name="preferredQualifications" error={fieldErrors.preferredQualifications} hint="Optional. One per line.">
+          <textarea id="preferredQualifications" className="input" rows={4} value={form.preferredQualifications} onChange={set('preferredQualifications')} />
         </Field>
         {error && (
           <p className="form-status form-status--error" role="alert">
@@ -225,6 +245,25 @@ export default function JobsPanel({ onChange }) {
     setNotice(message)
     reload()
     onChange?.()
+  }
+
+  async function copyLink(job) {
+    const url = `${window.location.origin}/join/${job.slug}?source=linkedin`
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice(`Copied the application link for ${job.title}.`)
+    } catch {
+      setNotice(url)
+    }
+  }
+
+  async function duplicate(job) {
+    try {
+      await adminDuplicateJob(job._id)
+      afterChange(`Created a draft copy of "${job.title}".`)
+    } catch (err) {
+      setNotice(err.message)
+    }
   }
 
   async function remove(job) {
@@ -300,6 +339,12 @@ export default function JobsPanel({ onChange }) {
                           <ExternalLink size={15} />
                         </Link>
                       )}
+                      <button type="button" className="icon-btn" onClick={() => copyLink(job)} aria-label={`Copy application link for ${job.title}`}>
+                        <Copy size={15} />
+                      </button>
+                      <button type="button" className="icon-btn" onClick={() => duplicate(job)} aria-label={`Duplicate ${job.title}`}>
+                        <Files size={15} />
+                      </button>
                       <button type="button" className="icon-btn" onClick={() => setEditing(job)} aria-label={`Edit ${job.title}`}>
                         <Pencil size={15} />
                       </button>

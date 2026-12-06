@@ -28,8 +28,8 @@ Search the project for `TODO` to find every placeholder that still needs real co
 ## Careers and admin dashboard
 
 Job posts, job applications (with resume upload), and the admin dashboard use the careers API
-in `../../astraloom_backend`. Start it first (`npm run dev` there), then run this site; Vite
-proxies `/api` to `http://127.0.0.1:5000`.
+in `../astraloom-back`. Start it first (`npm run dev` there), then run this site; Vite
+proxies `/api` to `http://127.0.0.1:4000`.
 
 | Route | What |
 | --- | --- |
@@ -50,4 +50,4 @@ simulates success in `npm run dev` and shows an error in production builds.
 
 `vercel.json` serves `index.html` for every route. Set the project root to this folder and set
 `VITE_API_URL` to the careers API, for example `https://astraloom-api.vercel.app/api`, then redeploy.
-The API setup is in `../../astraloom_backend/README.md`.
+The API setup is in `../astraloom-back/README.md`.

@@ -28,8 +28,9 @@ export default function Privacy() {
               interested in, and the message you write.
             </li>
             <li>
-              <strong>Job application form:</strong> your name, email address, phone number and location (optional),
-              the role you are applying for, your experience, availability, skills, profile links, and cover letter.
+              <strong>Job application form:</strong> your name, country, work authorization, email address, phone
+              number, the languages you speak, your resume, and any extra contact details you choose to share. Resumes
+              are stored privately and are only available to the recruitment team.
             </li>
           </ul>
           <p>We only collect what you type into these forms. We do not ask for sensitive personal information.</p>
