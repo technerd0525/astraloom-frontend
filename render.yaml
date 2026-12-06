@@ -6,7 +6,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://astraloom.179.197.86.236.sslip.io/api
+        value: https://api.astraloom.pro/api
     routes:
       - type: rewrite
         source: /*

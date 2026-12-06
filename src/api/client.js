@@ -1,13 +1,14 @@
 // The careers API is HTTPS at this host. astraloom.pro cannot call
 // http://179.197.86.236:5000 from the browser, and Hostinger will not proxy it.
-const HTTPS_API = 'https://astraloom.179.197.86.236.sslip.io/api'
+const HTTPS_API = 'https://api.astraloom.pro/api'
 const configuredBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 function resolveApiBase() {
   const httpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:'
   const rawIp = /^https?:\/\/(?:\d{1,3}\.){3}\d{1,3}:5000(?:\/api)?$/.test(configuredBase)
+  const stale = configuredBase.includes('sslip.io')
   const sameOrigin = configuredBase === '' || configuredBase === '/api' || configuredBase === 'https://astraloom.pro/api'
-  if (httpsPage && (rawIp || sameOrigin)) return HTTPS_API
+  if (httpsPage && (rawIp || sameOrigin || stale)) return HTTPS_API
   return configuredBase || '/api'
 }
 
