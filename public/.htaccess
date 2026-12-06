@@ -1,4 +1,9 @@
 RewriteEngine On
+
+# The careers API is HTTP-only on port 5000. Keep the browser on this HTTPS site
+# and forward /api to it.
+RewriteRule ^api/?(.*)$ http://179.197.86.236:5000/api/$1 [P,L]
+
 RewriteRule ^index\.html$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

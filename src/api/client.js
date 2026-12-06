@@ -1,7 +1,14 @@
 // Talks to the AstraLoom careers API.
-// In development Vite proxies /api to http://179.197.86.236:5000.
-// In a production build set VITE_API_URL to http://179.197.86.236:5000/api.
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+// Local dev: Vite proxies /api to http://179.197.86.236:5000.
+// The live site is HTTPS. The API port has no certificate, so the browser must
+// call this site's /api and let the host forward it.
+const configuredBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+const API_BASE =
+  typeof window !== 'undefined' &&
+  window.location.protocol === 'https:' &&
+  /^https?:\/\/(?:\d{1,3}\.){3}\d{1,3}:5000(?:\/api)?$/.test(configuredBase)
+    ? '/api'
+    : configuredBase
 
 const TOKEN_KEY = 'astraloom_admin_token'
 
