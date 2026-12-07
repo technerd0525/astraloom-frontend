@@ -15,10 +15,10 @@ export const hiringSteps = [
 ]
 
 export const workAuthorizationOptions = [
-  'Citizen or permanent resident of my country',
-  'Authorized to work as a remote contractor',
-  'Valid work visa or permit',
-  'Need visa sponsorship',
+  'U.S. citizen',
+  'Lawful permanent resident',
+  'Authorized to work in the U.S. without sponsorship',
+  'Will require visa sponsorship',
   'Other (explain in contact info)',
 ]
 
@@ -35,7 +35,7 @@ export function postedLabel(job) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 // Short labels shown as tags on job cards and the job page.

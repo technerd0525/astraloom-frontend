@@ -9,7 +9,7 @@ export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 export function phoneError(value, required = false) {
   const text = String(value ?? '').trim()
   if (!text) return required ? 'Please enter your phone number.' : ''
-  if (!/^\+?[0-9][0-9\s().-]*$/.test(text)) return 'Enter a phone number, like +63 900 000 0000.'
+  if (!/^\+?[0-9][0-9\s().-]*$/.test(text)) return 'Enter a phone number, like +1 (555) 555-0100.'
   const digits = text.replace(/\D/g, '').length
   if (digits < 8 || digits > 15) return 'A phone number needs 8 to 15 digits.'
   return ''

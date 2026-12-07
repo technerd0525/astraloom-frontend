@@ -61,11 +61,11 @@ function useJobMetadata(job) {
     if (job.applicationDeadline) posting.validThrough = job.applicationDeadline
     if (job.remote) {
       posting.jobLocationType = 'TELECOMMUTE'
-      posting.applicantLocationRequirements = { '@type': 'Country', name: 'Philippines' }
+      posting.applicantLocationRequirements = { '@type': 'Country', name: 'United States' }
     } else {
       posting.jobLocation = {
         '@type': 'Place',
-        address: { '@type': 'PostalAddress', addressLocality: job.location || 'Philippines' },
+        address: { '@type': 'PostalAddress', addressLocality: job.location || 'United States' },
       }
     }
     script.textContent = JSON.stringify(posting)
@@ -186,7 +186,7 @@ export default function JobDetail() {
             )}
             {job.applicationDeadline && (
               <p className="job-posted">
-                Apply by <time dateTime={job.applicationDeadline}>{new Date(job.applicationDeadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time>
+                Apply by <time dateTime={job.applicationDeadline}>{new Date(job.applicationDeadline).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</time>
               </p>
             )}
             {!hasPost && <p className="muted-note">This role has no extra description yet.</p>}

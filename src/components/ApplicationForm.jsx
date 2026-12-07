@@ -10,7 +10,7 @@ import { site } from '../site'
 
 const initialValues = {
   name: '',
-  country: '',
+  country: 'United States',
   workAuthorization: '',
   email: '',
   phone: '',
@@ -62,7 +62,7 @@ const SOURCES = new Set(['website', 'linkedin', 'referral', 'other'])
 function formatSubmitted(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+  return date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function ConfirmationEmail({ receipt }) {
@@ -208,10 +208,10 @@ export default function ApplicationForm({ job }) {
           label="Languages"
           name="languages"
           required
-          hint="Separate languages with commas, e.g. English, Tagalog, Spanish"
+          hint="Separate languages with commas, e.g. English, Spanish"
           error={errors.languages}
         >
-          <input className="input" placeholder="English, Tagalog" {...bind('languages')} />
+          <input className="input" placeholder="English, Spanish" {...bind('languages')} />
         </Field>
       </fieldset>
 
@@ -224,12 +224,12 @@ export default function ApplicationForm({ job }) {
             <input className="input" type="email" autoComplete="email" placeholder="your.email@example.com" {...bind('email')} />
           </Field>
           <Field label="Phone number" name="phone" required error={errors.phone}>
-            <input className="input" type="tel" autoComplete="tel" inputMode="tel" placeholder="+63 900 000 0000" {...bind('phone')} />
+            <input className="input" type="tel" autoComplete="tel" inputMode="tel" placeholder="+1 (555) 555-0100" {...bind('phone')} />
           </Field>
         </div>
         <div className="form-row">
           <Field label="WhatsApp" name="whatsapp" error={errors.whatsapp}>
-            <input className="input" type="tel" placeholder="+63 900 000 0000" {...bind('whatsapp')} />
+            <input className="input" type="tel" placeholder="+1 (555) 555-0100" {...bind('whatsapp')} />
           </Field>
           <Field label="Telegram" name="telegram" error={errors.telegram}>
             <input className="input" placeholder="@username" {...bind('telegram')} />

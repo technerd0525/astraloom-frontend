@@ -195,7 +195,7 @@ function JobEditor({ job, onClose, onSaved }) {
         </label>
         <div className="form-row">
           <Field label="Salary range" name="salaryRange" error={fieldErrors.salaryRange} hint="Optional, shown on the job page. Up to 80 characters.">
-            <input id="salaryRange" className="input" placeholder="$800 – $1,200 / month" value={form.salaryRange} onChange={set('salaryRange')} />
+            <input id="salaryRange" className="input" placeholder="$90,000 – $130,000 / year" value={form.salaryRange} onChange={set('salaryRange')} />
           </Field>
           <Field label="Tags" name="tags" error={fieldErrors.tags} hint="Separate with commas, e.g. React, Node.js. Each tag can be 80 characters.">
             <input id="tags" className="input" value={form.tags} onChange={set('tags')} />
