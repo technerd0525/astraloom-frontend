@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Download, Eye, Mail, MessageCircle, Phone, Send, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Mail, MessageCircle, Phone, Send, Trash2 } from 'lucide-react'
 import Drawer from '../../components/admin/Drawer'
+import ResumePreview from '../../components/admin/ResumePreview'
 import { Field } from '../../components/forms'
 import {
   adminDeleteApplication,
@@ -50,7 +51,7 @@ function StatusSelect({ value, onChange, id, label: ariaLabel }) {
   )
 }
 
-function ApplicantDrawer({ application, onClose, onUpdated, onDeleted }) {
+function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview }) {
   const [notes, setNotes] = useState(application.notes || '')
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
@@ -94,6 +95,9 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted }) {
             }}
           >
             <Trash2 size={15} /> Delete
+          </button>
+          <button type="button" className="btn btn--outline" onClick={() => onPreview(a)}>
+            <FileText size={15} /> Preview resume
           </button>
           <button
             type="button"
@@ -215,6 +219,7 @@ export default function ApplicantsPanel({ onChange }) {
   const [emailConfirmation, setEmailConfirmation] = useState('')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(null)
+  const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
   const q = useDebounced(search)
 
@@ -323,6 +328,9 @@ export default function ApplicantsPanel({ onChange }) {
                       <button type="button" className="icon-btn" onClick={() => setSelected(a)} aria-label={`View ${a.name}`}>
                         <Eye size={15} />
                       </button>
+                      <button type="button" className="icon-btn" onClick={() => setPreview(a)} aria-label={`Preview ${a.name}'s resume`}>
+                        <FileText size={15} />
+                      </button>
                       <button
                         type="button"
                         className="icon-btn"
@@ -365,6 +373,7 @@ export default function ApplicantsPanel({ onChange }) {
           application={selected}
           onClose={() => setSelected(null)}
           onUpdated={replaceItem}
+          onPreview={setPreview}
           onDeleted={() => {
             setSelected(null)
             list.reload()
@@ -372,6 +381,8 @@ export default function ApplicantsPanel({ onChange }) {
           }}
         />
       )}
+
+      {preview && <ResumePreview application={preview} onClose={() => setPreview(null)} />}
     </section>
   )
 }

@@ -179,8 +179,8 @@ export async function adminDeleteApplication(id) {
   return (await request(`/admin/applications/${id}`, { method: 'DELETE', auth: true })).data
 }
 
-// The file is private, so the browser download has to carry the admin token.
-export async function downloadResume(id) {
+// The file is private, so the browser has to carry the admin token.
+export async function fetchResume(id) {
   const token = getToken()
   let response
   try {
@@ -206,14 +206,26 @@ export async function downloadResume(id) {
     throw new ApiError(message, response.status)
   }
 
+  const headerType = (response.headers.get('Content-Type') || '').split(';')[0].trim()
   const blob = await response.blob()
   const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')
+  const mimeType = headerType || blob.type
+  const file = mimeType && blob.type !== mimeType ? new Blob([blob], { type: mimeType }) : blob
+  return { blob: file, fileName: match?.[1] || 'resume', mimeType }
+}
+
+export function saveResumeFile(blob, fileName) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = match?.[1] || 'resume'
+  link.download = fileName || 'resume'
   document.body.appendChild(link)
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+export async function downloadResume(id) {
+  const file = await fetchResume(id)
+  saveResumeFile(file.blob, file.fileName)
 }

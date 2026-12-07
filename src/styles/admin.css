@@ -335,10 +335,110 @@ select.input--compact {
 
 .drawer__foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px;
   border-top: 1px solid var(--border);
+}
+
+.resume-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  padding: 20px;
+  background: rgba(3, 4, 12, 0.72);
+}
+
+.resume-preview__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  outline: none;
+  overflow: hidden;
+}
+
+.resume-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.resume-preview__head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.resume-preview__head .admin-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.resume-preview__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #2a2d3a;
+}
+
+.resume-preview__frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.resume-preview__docx {
+  height: 100%;
+  overflow: auto;
+  padding: 24px 16px 40px;
+}
+
+.resume-preview__docx .docx-wrapper {
+  background: transparent;
+  padding: 0;
+}
+
+.resume-preview__docx .docx-wrapper > section.docx {
+  margin: 0 auto 16px;
+}
+
+.resume-preview__note {
+  margin: 0;
+  padding: 48px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .resume-preview {
+    padding: 0;
+  }
+
+  .resume-preview__panel {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .resume-preview__head {
+    align-items: flex-start;
+  }
 }
 
 /* ---------- Admin: applicant detail ---------- */
