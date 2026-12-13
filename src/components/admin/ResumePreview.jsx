@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { renderAsync } from 'docx-preview'
 import { Download, X } from 'lucide-react'
-import { fetchResume, saveResumeFile } from '../../api/client'
+import { fetchResume, resumeSuggestedName, saveResumeAs } from '../../api/client'
 
 function resumeKind(fileName, mimeType) {
   const name = (fileName || '').toLowerCase()
@@ -95,9 +95,9 @@ export default function ResumePreview({ application, onClose }) {
   const fileName = file?.fileName || application.resume?.originalName || 'Resume'
   const blocked = kind === 'doc' || kind === 'other' || Boolean(docxError)
 
-  function download() {
+  async function saveAs() {
     if (!file) return
-    saveResumeFile(file.blob, file.fileName)
+    await saveResumeAs(file.blob, resumeSuggestedName(application.name, file.fileName))
   }
 
   return (
@@ -109,8 +109,8 @@ export default function ResumePreview({ application, onClose }) {
             <p className="admin-sub">{file ? `${fileName} · Read it here before downloading.` : 'Loading the resume…'}</p>
           </div>
           <div className="resume-preview__actions">
-            <button type="button" className="btn btn--primary btn--sm" disabled={!file} onClick={download}>
-              <Download size={15} /> Download
+            <button type="button" className="btn btn--primary btn--sm" disabled={!file} onClick={() => saveAs()}>
+              <Download size={15} /> Save as
             </button>
             <button type="button" className="icon-btn" onClick={onClose} aria-label="Close preview">
               <X size={18} />

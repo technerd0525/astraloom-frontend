@@ -225,7 +225,55 @@ export function saveResumeFile(blob, fileName) {
   URL.revokeObjectURL(url)
 }
 
-export async function downloadResume(id) {
+function resumeExtension(fileName) {
+  const match = /\.[a-z0-9]+$/i.exec(fileName || '')
+  return match ? match[0].toLowerCase() : ''
+}
+
+/** Suggested download name like Zona_resume.pdf for every file type. */
+export function resumeSuggestedName(applicantName, originalFileName) {
+  const ext = resumeExtension(originalFileName)
+  const base =
+    String(applicantName || 'applicant')
+      .replace(/[^\w\s.-]+/g, '')
+      .trim()
+      .replace(/\s+/g, '_')
+      .slice(0, 80) || 'applicant'
+  return `${base}_resume${ext}`
+}
+
+/** Opens a real Save As picker when the browser supports it; otherwise falls back to download. */
+export async function saveResumeAs(blob, fileName) {
+  const name = fileName || 'resume'
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const ext = resumeExtension(name)
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        ...(ext
+          ? {
+              types: [
+                {
+                  description: 'Resume',
+                  accept: { [blob.type || 'application/octet-stream']: [ext] },
+                },
+              ],
+            }
+          : {}),
+      })
+      const writable = await handle.createWritable()
+      await writable.write(blob)
+      await writable.close()
+      return
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+      // Fall through to the classic download path.
+    }
+  }
+  saveResumeFile(blob, name)
+}
+
+export async function downloadResume(id, { applicantName } = {}) {
   const file = await fetchResume(id)
-  saveResumeFile(file.blob, file.fileName)
+  await saveResumeAs(file.blob, resumeSuggestedName(applicantName, file.fileName))
 }

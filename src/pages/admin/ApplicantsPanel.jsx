@@ -110,9 +110,9 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
             type="button"
             className="btn btn--primary"
             disabled={busy === 'resume'}
-            onClick={() => run('resume', () => downloadResume(a._id))}
+            onClick={() => run('resume', () => downloadResume(a._id, { applicantName: a.name }))}
           >
-            <Download size={15} /> {busy === 'resume' ? 'Preparing…' : 'Download resume'}
+            <Download size={15} /> {busy === 'resume' ? 'Preparing…' : 'Save as'}
           </button>
         </>
       }
@@ -386,8 +386,8 @@ export default function ApplicantsPanel({ onChange }) {
                       <button
                         type="button"
                         className="icon-btn"
-                        onClick={() => downloadResume(a._id).catch((err) => setError(err.message))}
-                        aria-label={`Download ${a.name}'s resume`}
+                        onClick={() => downloadResume(a._id, { applicantName: a.name }).catch((err) => setError(err.message))}
+                        aria-label={`Save ${a.name}'s resume as`}
                       >
                         <Download size={15} />
                       </button>
