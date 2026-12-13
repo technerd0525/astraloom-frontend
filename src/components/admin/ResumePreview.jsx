@@ -110,7 +110,7 @@ export default function ResumePreview({ application, onClose }) {
           </div>
           <div className="resume-preview__actions">
             <button type="button" className="btn btn--primary btn--sm" disabled={!file} onClick={() => saveAs()}>
-              <Download size={15} /> Save as
+              <Download size={15} /> Download resume
             </button>
             <button type="button" className="icon-btn" onClick={onClose} aria-label="Close preview">
               <X size={18} />

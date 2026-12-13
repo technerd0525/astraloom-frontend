@@ -59,9 +59,26 @@ function StatusSelect({ value, onChange, id, label: ariaLabel }) {
 }
 
 function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview }) {
-  const [notes, setNotes] = useState(application.notes || '')
+  const a = application
+  const savedEmail = a.emailConfirmationStatus || 'NOT_RECEIVED'
+  const savedNotes = a.notes || ''
+
+  const [status, setStatus] = useState(a.status)
+  const [emailConfirmation, setEmailConfirmation] = useState(savedEmail)
+  const [notes, setNotes] = useState(savedNotes)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
+  const [confirming, setConfirming] = useState(false)
+
+  const dirty = status !== a.status || emailConfirmation !== savedEmail || notes !== savedNotes
+  const saving = busy === 'save'
+
+  const contacts = [
+    { icon: Mail, label: 'Email', value: a.email, href: `mailto:${a.email}` },
+    a.phone && { icon: Phone, label: 'Phone', value: a.phone, href: `tel:${a.phone.replace(/\s/g, '')}` },
+    a.whatsapp && { icon: MessageCircle, label: 'WhatsApp', value: a.whatsapp, href: `https://wa.me/${digits(a.whatsapp)}` },
+    a.telegram && { icon: Send, label: 'Telegram', value: a.telegram, href: `https://t.me/${a.telegram.replace(/^@/, '')}` },
+  ].filter(Boolean)
 
   async function run(kind, fn) {
     setBusy(kind)
@@ -75,44 +92,53 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
     }
   }
 
-  const a = application
-  const contacts = [
-    { icon: Mail, label: 'Email', value: a.email, href: `mailto:${a.email}` },
-    a.phone && { icon: Phone, label: 'Phone', value: a.phone, href: `tel:${a.phone.replace(/\s/g, '')}` },
-    a.whatsapp && { icon: MessageCircle, label: 'WhatsApp', value: a.whatsapp, href: `https://wa.me/${digits(a.whatsapp)}` },
-    a.telegram && { icon: Send, label: 'Telegram', value: a.telegram, href: `https://t.me/${a.telegram.replace(/^@/, '')}` },
-  ].filter(Boolean)
+  function discard() {
+    onClose()
+  }
+
+  function requestClose() {
+    if (saving) return
+    if (dirty) {
+      setConfirming(true)
+      return
+    }
+    onClose()
+  }
+
+  async function save() {
+    if (!dirty) {
+      onClose()
+      return
+    }
+    setBusy('save')
+    setMessage('')
+    try {
+      const updated = await adminUpdateApplication(a._id, {
+        status,
+        emailConfirmationStatus: emailConfirmation,
+        notes,
+      })
+      onUpdated(updated)
+      onClose()
+    } catch (err) {
+      setConfirming(false)
+      setMessage(err.message)
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <Drawer
       title={a.name}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
-          <button
-            type="button"
-            className="btn btn--outline btn--danger"
-            disabled={busy === 'delete'}
-            onClick={() => {
-              if (!window.confirm(`Delete ${a.name}'s application and resume? This cannot be undone.`)) return
-              run('delete', async () => {
-                await adminDeleteApplication(a._id)
-                onDeleted()
-              })
-            }}
-          >
-            <Trash2 size={15} /> Delete
+          <button type="button" className="btn btn--outline" onClick={discard} disabled={saving}>
+            Discard
           </button>
-          <button type="button" className="btn btn--outline" onClick={() => onPreview(a)}>
-            <FileText size={15} /> Preview resume
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={busy === 'resume'}
-            onClick={() => run('resume', () => downloadResume(a._id, { applicantName: a.name }))}
-          >
-            <Download size={15} /> {busy === 'resume' ? 'Preparing…' : 'Save as'}
+          <button type="button" className="btn btn--primary" onClick={save} disabled={saving || !dirty}>
+            {saving ? 'Saving…' : 'Save'}
           </button>
         </>
       }
@@ -122,12 +148,8 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
           Applied for <strong>{a.jobTitle}</strong> · {formatDate(a.createdAt)}
         </p>
 
-        <Field label="Status" name="drawer-status">
-          <StatusSelect
-            id="drawer-status"
-            value={a.status}
-            onChange={(status) => run('status', async () => onUpdated(await adminUpdateApplication(a._id, { status })))}
-          />
+        <Field label="Status" name="drawer-status" hint="Change status, then click Save.">
+          <StatusSelect id="drawer-status" value={status} onChange={setStatus} />
         </Field>
 
         <dl className="applicant__facts">
@@ -163,6 +185,34 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
           </div>
         </dl>
 
+        <div className="applicant__resume-actions">
+          <button type="button" className="btn btn--outline btn--sm" onClick={() => onPreview(a)} disabled={Boolean(busy)}>
+            <FileText size={15} /> Preview resume
+          </button>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            disabled={busy === 'resume'}
+            onClick={() => run('resume', () => downloadResume(a._id, { applicantName: a.name }))}
+          >
+            <Download size={15} /> {busy === 'resume' ? 'Preparing…' : 'Download resume'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--outline btn--danger btn--sm"
+            disabled={busy === 'delete' || saving}
+            onClick={() => {
+              if (!window.confirm(`Delete ${a.name}'s application and resume? This cannot be undone.`)) return
+              run('delete', async () => {
+                await adminDeleteApplication(a._id)
+                onDeleted()
+              })
+            }}
+          >
+            <Trash2 size={15} /> Delete
+          </button>
+        </div>
+
         <ul className="applicant__contacts">
           {contacts.map(({ icon: Icon, label: name, value, href }) => (
             <li key={name}>
@@ -186,10 +236,8 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
           <select
             id="drawer-email"
             className="input"
-            value={a.emailConfirmationStatus || 'NOT_RECEIVED'}
-            onChange={(e) =>
-              run('email', async () => onUpdated(await adminUpdateApplication(a._id, { emailConfirmationStatus: e.target.value })))
-            }
+            value={emailConfirmation}
+            onChange={(e) => setEmailConfirmation(e.target.value)}
           >
             {EMAIL_CONFIRMATION.map(([value, name]) => (
               <option key={value} value={value}>
@@ -202,16 +250,6 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
         <Field label="Internal notes" name="notes" hint="Only visible to admins.">
           <textarea id="notes" className="input" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-        <div>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={busy === 'notes' || notes === (a.notes || '')}
-            onClick={() => run('notes', async () => onUpdated(await adminUpdateApplication(a._id, { notes })))}
-          >
-            {busy === 'notes' ? 'Saving…' : 'Save notes'}
-          </button>
-        </div>
 
         {message && (
           <p className="form-status form-status--error" role="alert">
@@ -219,6 +257,25 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
           </p>
         )}
       </div>
+
+      {confirming && (
+        <div className="drawer-confirm" role="alertdialog" aria-modal="true" aria-labelledby="applicant-confirm-title">
+          <div className="drawer-confirm__card">
+            <h3 id="applicant-confirm-title" className="h3">
+              Save changes?
+            </h3>
+            <p>You changed this applicant. Discard those edits, or save them.</p>
+            <div className="drawer-confirm__actions">
+              <button type="button" className="btn btn--outline" onClick={discard} disabled={saving}>
+                Discard
+              </button>
+              <button type="button" className="btn btn--primary" onClick={save} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Drawer>
   )
 }
@@ -412,7 +469,7 @@ export default function ApplicantsPanel({ job = '', onJobChange, onChange }) {
                         type="button"
                         className="icon-btn"
                         onClick={() => downloadResume(a._id, { applicantName: a.name }).catch((err) => setError(err.message))}
-                        aria-label={`Save ${a.name}'s resume as`}
+                        aria-label={`Download ${a.name}'s resume`}
                       >
                         <Download size={15} />
                       </button>
