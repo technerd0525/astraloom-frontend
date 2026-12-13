@@ -150,6 +150,10 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
             </dd>
           </div>
           <div>
+            <dt>ID</dt>
+            <dd>{a.number ?? '–'}</dd>
+          </div>
+          <div>
             <dt>Reference</dt>
             <dd>{a.reference || '–'}</dd>
           </div>
@@ -250,6 +254,30 @@ export default function ApplicantsPanel({ onChange }) {
     onChange?.()
   }
 
+  async function markViewed(application) {
+    if (!application || application.viewed) return
+    replaceItem({ ...application, viewed: true })
+    try {
+      replaceItem(await adminUpdateApplication(application._id, { viewed: true }))
+    } catch (err) {
+      replaceItem({ ...application, viewed: false })
+      // Production may not have viewedAt yet; avoid a confusing "Nothing to update." toast.
+      if (err?.message && err.message !== 'Nothing to update.') {
+        setError(err.message || 'Could not mark applicant as viewed.')
+      }
+    }
+  }
+
+  function openDetail(application) {
+    setSelected(application)
+    markViewed(application)
+  }
+
+  function openPreview(application) {
+    setPreview(application)
+    markViewed(application)
+  }
+
   async function quickStatus(application, next) {
     setError('')
     try {
@@ -308,6 +336,7 @@ export default function ApplicantsPanel({ onChange }) {
           <table className="admin-table">
             <thead>
               <tr>
+                <th>ID</th>
                 <th>Applicant</th>
                 <th>Job</th>
                 <th>Country</th>
@@ -330,9 +359,10 @@ export default function ApplicantsPanel({ onChange }) {
             </thead>
             <tbody>
               {items.map((a) => (
-                <tr key={a._id}>
+                <tr key={a._id} className={a.viewed ? 'is-viewed' : undefined}>
+                  <td>{a.number ?? '–'}</td>
                   <td>
-                    <button type="button" className="link-button" onClick={() => setSelected(a)}>
+                    <button type="button" className="link-button" onClick={() => openDetail(a)}>
                       {a.name}
                     </button>
                     <div className="admin-sub">{a.email}</div>
@@ -347,10 +377,10 @@ export default function ApplicantsPanel({ onChange }) {
                   <td>{formatApplied(a.createdAt)}</td>
                   <td>
                     <div className="admin-actions">
-                      <button type="button" className="icon-btn" onClick={() => setSelected(a)} aria-label={`View ${a.name}`}>
+                      <button type="button" className="icon-btn" onClick={() => openDetail(a)} aria-label={`View ${a.name}`}>
                         <Eye size={15} />
                       </button>
-                      <button type="button" className="icon-btn" onClick={() => setPreview(a)} aria-label={`Preview ${a.name}'s resume`}>
+                      <button type="button" className="icon-btn" onClick={() => openPreview(a)} aria-label={`Preview ${a.name}'s resume`}>
                         <FileText size={15} />
                       </button>
                       <button
@@ -395,7 +425,7 @@ export default function ApplicantsPanel({ onChange }) {
           application={selected}
           onClose={() => setSelected(null)}
           onUpdated={replaceItem}
-          onPreview={setPreview}
+          onPreview={openPreview}
           onDeleted={() => {
             setSelected(null)
             list.reload()

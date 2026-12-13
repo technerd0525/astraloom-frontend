@@ -212,6 +212,15 @@
   background: rgba(255, 255, 255, 0.02);
 }
 
+.admin-table tbody tr.is-viewed {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent-text);
+}
+
+.admin-table tbody tr.is-viewed:hover {
+  background: #22275a;
+}
+
 .admin-sub {
   margin-top: 2px;
   color: var(--text-subtle);
