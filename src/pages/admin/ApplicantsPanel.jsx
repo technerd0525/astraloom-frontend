@@ -23,6 +23,13 @@ const PAGE_SIZE = 20
 const label = (s) => s[0].toUpperCase() + s.slice(1)
 const digits = (s) => s.replace(/[^\d]/g, '')
 const formatDate = (d) => new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const formatApplied = (value) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}/${month}/${day} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}`
+}
 
 function useDebounced(value, ms = 350) {
   const [debounced, setDebounced] = useState(value)
@@ -218,6 +225,7 @@ export default function ApplicantsPanel({ onChange }) {
   const [status, setStatus] = useState('')
   const [emailConfirmation, setEmailConfirmation] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState('asc')
   const [selected, setSelected] = useState(null)
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
@@ -227,10 +235,13 @@ export default function ApplicantsPanel({ onChange }) {
 
   const jobs = useAsync(() => adminListJobs(), [])
   const list = useAsync(
-    () => adminListApplications({ q, job, status, emailConfirmation, page, limit: PAGE_SIZE }),
-    [q, job, status, emailConfirmation, page],
+    () => adminListApplications({ q, job, status, emailConfirmation, page, limit: PAGE_SIZE, sort }),
+    [q, job, status, emailConfirmation, page, sort],
   )
-  const items = list.data?.data || []
+  const items = [...(list.data?.data || [])].sort((a, b) => {
+    const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    return sort === 'asc' ? diff : -diff
+  })
   const pagination = list.data?.pagination
 
   function replaceItem(updated) {
@@ -302,7 +313,18 @@ export default function ApplicantsPanel({ onChange }) {
                 <th>Country</th>
                 <th>Languages</th>
                 <th>Status</th>
-                <th>Applied</th>
+                <th aria-sort={sort === 'asc' ? 'ascending' : 'descending'}>
+                  <button
+                    type="button"
+                    className="table-sort"
+                    onClick={() => {
+                      setSort((current) => (current === 'asc' ? 'desc' : 'asc'))
+                      setPage(1)
+                    }}
+                  >
+                    Applied {sort === 'asc' ? '↑' : '↓'}
+                  </button>
+                </th>
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -322,7 +344,7 @@ export default function ApplicantsPanel({ onChange }) {
                   <td>
                     <StatusSelect value={a.status} label={`Status for ${a.name}`} onChange={(next) => quickStatus(a, next)} />
                   </td>
-                  <td>{new Date(a.createdAt).toLocaleDateString()}</td>
+                  <td>{formatApplied(a.createdAt)}</td>
                   <td>
                     <div className="admin-actions">
                       <button type="button" className="icon-btn" onClick={() => setSelected(a)} aria-label={`View ${a.name}`}>

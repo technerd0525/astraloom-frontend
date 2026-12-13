@@ -186,6 +186,24 @@
   white-space: nowrap;
 }
 
+.table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.table-sort:hover {
+  color: var(--text);
+}
+
 .admin-table tbody tr:last-child td {
   border-bottom: 0;
 }
