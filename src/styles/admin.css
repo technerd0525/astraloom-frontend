@@ -309,6 +309,7 @@ select.input--compact {
 }
 
 .drawer__panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
@@ -316,6 +317,36 @@ select.input--compact {
   border-left: 1px solid var(--border);
   background: var(--bg-alt);
   outline: none;
+}
+
+.drawer-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 4, 12, 0.72);
+}
+
+.drawer-confirm__card {
+  width: min(100%, 380px);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+}
+
+.drawer-confirm__card p {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.drawer-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
 }
 
 .drawer__head {

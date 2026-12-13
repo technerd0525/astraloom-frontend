@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, ExternalLink, Files, Pencil, Plus, Trash2 } from 'lucide-react'
 import Drawer from '../../components/admin/Drawer'
@@ -16,7 +16,7 @@ const emptyJob = {
   location: 'Remote',
   employmentType: 'full-time',
   remote: true,
-  status: 'open',
+  status: 'draft',
   salaryRange: '',
   tags: '',
   summary: '',
@@ -100,9 +100,12 @@ function toPayload(f) {
 
 function JobEditor({ job, onClose, onSaved }) {
   const [form, setForm] = useState(() => toForm(job))
+  const initialForm = useRef(form)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const dirty = !job && JSON.stringify(form) !== JSON.stringify(initialForm.current)
 
   const set = (name) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
@@ -115,10 +118,10 @@ function JobEditor({ job, onClose, onSaved }) {
     })
   }
 
-  async function save(e) {
-    e.preventDefault()
-    const problems = validateJob(form)
+  async function persist(current) {
+    const problems = validateJob(current)
     if (Object.keys(problems).length) {
+      setConfirming(false)
       setFieldErrors(problems)
       setError(Object.values(problems)[0])
       return
@@ -127,7 +130,7 @@ function JobEditor({ job, onClose, onSaved }) {
     setError('')
     setFieldErrors({})
     try {
-      const payload = toPayload(form)
+      const payload = toPayload(current)
       if (job) await adminUpdateJob(job._id, payload)
       else await adminCreateJob(payload)
       onSaved()
@@ -137,19 +140,39 @@ function JobEditor({ job, onClose, onSaved }) {
         const name = String(detail.field || '').split('.')[0]
         if (name && !next[name]) next[name] = detail.message
       }
+      setConfirming(false)
       setFieldErrors(next)
       setError(err.message)
       setSaving(false)
     }
   }
 
+  function save(event) {
+    event.preventDefault()
+    persist(form)
+  }
+
+  function requestClose() {
+    if (dirty) {
+      setConfirming((open) => !open)
+      return
+    }
+    onClose()
+  }
+
+  function saveDraft() {
+    const draft = { ...form, status: 'draft' }
+    setForm(draft)
+    persist(draft)
+  }
+
   return (
     <Drawer
       title={job ? 'Edit job post' : 'New job post'}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
-          <button type="button" className="btn btn--outline" onClick={onClose}>
+          <button type="button" className="btn btn--outline" onClick={requestClose}>
             Cancel
           </button>
           <button type="submit" form="job-editor" className="btn btn--primary" disabled={saving}>
@@ -231,6 +254,22 @@ function JobEditor({ job, onClose, onSaved }) {
           </p>
         )}
       </form>
+      {confirming && (
+        <div className="drawer-confirm" role="alertdialog" aria-modal="true" aria-labelledby="draft-confirm-title">
+          <div className="drawer-confirm__card">
+            <h3 id="draft-confirm-title" className="h3">Save this draft?</h3>
+            <p>Discard this job, or save it as a draft so you can finish it later.</p>
+            <div className="drawer-confirm__actions">
+              <button type="button" className="btn btn--outline" onClick={onClose} disabled={saving}>
+                Discard
+              </button>
+              <button type="button" className="btn btn--primary" onClick={saveDraft} disabled={saving}>
+                {saving ? 'Saving…' : 'Save as draft'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Drawer>
   )
 }
