@@ -200,7 +200,7 @@ export default function JobDetail() {
             <SectionHead
               eyebrow="Apply"
               title={`Apply for ${job.title}`}
-              lead="Fields marked * are required. We reply to every application by email."
+              lead="Fields marked * are required. You must send a confirmation email from your own account to complete your application. We reply to every confirmed application by email."
             />
             <ApplicationForm job={job} />
           </div>

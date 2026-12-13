@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { ExternalLink, LogOut } from 'lucide-react'
 import Logo from '../../components/Logo'
 import { usePageTitle } from '../../components/ui'
 import { getStats, logout } from '../../api/client'
 import { useAsync } from '../../hooks/useAsync'
+import ScrollEdges from '../../components/admin/ScrollEdges'
 import ApplicantsPanel from './ApplicantsPanel'
 import JobsPanel from './JobsPanel'
 import TeamPanel from './TeamPanel'
@@ -40,9 +42,10 @@ export default function AdminDashboard() {
   usePageTitle('Dashboard')
   const { admin } = useOutletContext()
   const [params, setParams] = useSearchParams()
+  const [jobFilter, setJobFilter] = useState('')
   const tabs = admin.role === 'ADMIN' || admin.role === 'SUPER_ADMIN' ? [...TABS, { id: 'team', label: 'Team' }] : TABS
   const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'applicants'
-  const stats = useAsync(() => getStats(), [])
+  const stats = useAsync(() => getStats(jobFilter ? { job: jobFilter } : {}), [jobFilter])
 
   return (
     <div className="admin">
@@ -81,10 +84,13 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {tab === 'applicants' && <ApplicantsPanel onChange={stats.reload} />}
+        {tab === 'applicants' && (
+          <ApplicantsPanel job={jobFilter} onJobChange={setJobFilter} onChange={stats.reload} />
+        )}
         {tab === 'jobs' && <JobsPanel onChange={stats.reload} />}
         {tab === 'team' && <TeamPanel currentUserId={admin.id} actorRole={admin.role} />}
       </main>
+      <ScrollEdges />
     </div>
   )
 }

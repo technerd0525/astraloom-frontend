@@ -223,9 +223,8 @@ function ApplicantDrawer({ application, onClose, onUpdated, onDeleted, onPreview
   )
 }
 
-export default function ApplicantsPanel({ onChange }) {
+export default function ApplicantsPanel({ job = '', onJobChange, onChange }) {
   const [search, setSearch] = useState('')
-  const [job, setJob] = useState('')
   const [status, setStatus] = useState('')
   const [emailConfirmation, setEmailConfirmation] = useState('')
   const [page, setPage] = useState(1)
@@ -310,7 +309,12 @@ export default function ApplicantsPanel({ onChange }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select className="input" aria-label="Filter by job" value={job} onChange={(e) => setJob(e.target.value)}>
+        <select
+          className="input"
+          aria-label="Filter by job"
+          value={job}
+          onChange={(e) => onJobChange?.(e.target.value)}
+        >
           <option value="">All jobs</option>
           <option value="open">Open applications</option>
           {(jobs.data || []).map((j) => (
@@ -354,6 +358,7 @@ export default function ApplicantsPanel({ onChange }) {
                 <th>Country</th>
                 <th>Languages</th>
                 <th>Status</th>
+                <th>Email</th>
                 <th aria-sort={sort === 'asc' ? 'ascending' : 'descending'}>
                   <button
                     type="button"
@@ -385,6 +390,14 @@ export default function ApplicantsPanel({ onChange }) {
                   <td>{a.languages?.join(', ')}</td>
                   <td>
                     <StatusSelect value={a.status} label={`Status for ${a.name}`} onChange={(next) => quickStatus(a, next)} />
+                  </td>
+                  <td>
+                    <span
+                      className={`badge badge--email-${(a.emailConfirmationStatus || 'NOT_RECEIVED').toLowerCase().replace(/_/g, '-')}`}
+                    >
+                      {EMAIL_CONFIRMATION.find(([value]) => value === (a.emailConfirmationStatus || 'NOT_RECEIVED'))?.[1] ||
+                        'Not received'}
+                    </span>
                   </td>
                   <td>{formatApplied(a.createdAt)}</td>
                   <td>

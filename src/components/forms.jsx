@@ -132,7 +132,7 @@ export function useForm(initial, validate, storageKey) {
     setStatus('idle')
   }
 
-  return { values, errors, status, submitError, bind, setField, handleSubmit, reset }
+  return { values, errors, status, submitError, bind, setField, setErrors, handleSubmit, reset }
 }
 
 export function Field({ label, name, required, error, hint, children }) {

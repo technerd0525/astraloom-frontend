@@ -126,8 +126,8 @@ export function logout() {
 }
 
 // ---------- Admin ----------
-export async function getStats() {
-  return (await request('/admin/stats', { auth: true })).data
+export async function getStats(params) {
+  return (await request(`/admin/stats${qs(params)}`, { auth: true })).data
 }
 
 export async function adminListJobs(params) {

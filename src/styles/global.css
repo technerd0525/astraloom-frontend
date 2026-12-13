@@ -1378,6 +1378,28 @@ select.input {
   margin-top: 24px;
 }
 
+.apply-confirm-notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  border-radius: var(--radius, 8px);
+  background: rgba(255, 176, 32, 0.08);
+  color: var(--text);
+}
+
+/* Catches clicks on a disabled Submit so we can show why it's blocked */
+.submit-gate {
+  display: inline-flex;
+}
+
+.submit-gate[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.submit-gate .btn[disabled] {
+  pointer-events: none;
+}
+
 .confirm-email {
   width: min(100%, 520px);
   margin: 8px auto 0;
@@ -1487,10 +1509,13 @@ input:focus-visible + .file-drop {
   display: flex;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
+  overflow: hidden;
 }
 
 .file-chip svg {
@@ -1499,6 +1524,7 @@ input:focus-visible + .file-drop {
 }
 
 .file-chip__name {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1506,10 +1532,15 @@ input:focus-visible + .file-drop {
 }
 
 .file-chip__size {
+  flex-shrink: 0;
   margin-left: auto;
   color: var(--text-subtle);
   font-size: 13px;
   white-space: nowrap;
+}
+
+.file-chip .icon-btn {
+  flex-shrink: 0;
 }
 
 .combo {

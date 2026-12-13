@@ -205,7 +205,7 @@ export default function JoinUs() {
             <SectionHead
               eyebrow="Open application"
               title="Don't see your role? Apply anyway"
-              lead="Tell us about yourself and attach your resume. Fields marked * are required."
+              lead="Tell us about yourself and attach your resume. Fields marked * are required. You must send a confirmation email from your own account to complete your application."
             />
             <ApplicationForm />
           </div>

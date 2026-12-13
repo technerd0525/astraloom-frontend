@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, FileText, MessageCircle, Upload, User, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, MessageCircle, Upload, User, X } from 'lucide-react'
 import CountryInput from './CountryInput'
 import { ConsentCheckbox, Field, SubmitError, isEmail, phoneError, useForm } from './forms'
 import { applyOpen, applyToJob } from '../api/client'
@@ -24,6 +24,10 @@ const initialValues = {
 }
 
 const RESUME_EXT = /\.(pdf|docx?)$/i
+const RECRUITMENT_EMAIL = site.email
+
+const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
+const SOURCES = new Set(['website', 'linkedin', 'referral', 'other'])
 
 function validate(v) {
   const e = {}
@@ -56,8 +60,32 @@ function toFormData(values, source) {
   return fd
 }
 
-const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
-const SOURCES = new Set(['website', 'linkedin', 'referral', 'other'])
+function buildConfirmationMail({ candidateName, jobTitle, reference }) {
+  const subject = `Application Confirmation - ${reference}`
+  const body = [
+    'Hi AstraLoom Recruitment Team,',
+    '',
+    `I am confirming my application for the ${jobTitle} position.`,
+    '',
+    `Application Reference: ${reference}`,
+    '',
+    'I look forward to hearing from you regarding the next steps.',
+    '',
+    'Thank you,',
+    candidateName,
+  ].join('\n')
+  const subjectQuery = encodeURIComponent(subject)
+  const bodyQuery = encodeURIComponent(body)
+  const to = RECRUITMENT_EMAIL
+  return {
+    recruitmentEmail: to,
+    subject,
+    body,
+    mailto: `mailto:${to}?subject=${subjectQuery}&body=${bodyQuery}`,
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${subjectQuery}&body=${bodyQuery}`,
+    outlook: `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}&subject=${subjectQuery}&body=${bodyQuery}`,
+  }
+}
 
 function formatSubmitted(value) {
   const date = new Date(value)
@@ -65,74 +93,181 @@ function formatSubmitted(value) {
   return date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function ConfirmationEmail({ receipt }) {
-  const [copied, setCopied] = useState('')
-  const mail = receipt?.emailConfirmation
-  if (!mail) return null
+function ConfirmationStep({
+  job,
+  values,
+  sentChecked,
+  onSentChange,
+  mailOpened,
+  onMailOpen,
+  onBack,
+  onSubmit,
+  submitting,
+  submitError,
+  copied,
+  onCopy,
+}) {
+  const jobTitle = job?.title || 'Open application'
+  const [gateMessage, setGateMessage] = useState('')
+  const mail = useMemo(
+    () =>
+      buildConfirmationMail({
+        candidateName: values.name.trim() || 'Applicant',
+        jobTitle,
+        reference: 'Pending (assigned after you submit)',
+      }),
+    [values.name, jobTitle],
+  )
 
-  async function copy(kind, text) {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(kind)
-    } catch {
-      setCopied('error')
+  const canSubmit = mailOpened && sentChecked && !submitting
+
+  function explainGate() {
+    if (submitting) return
+    if (!mailOpened) {
+      setGateMessage('You have not sent the confirmation email yet. Click “Send with Gmail” or “Send with Outlook”, send the message, then check the box.')
+      return
+    }
+    if (!sentChecked) {
+      setGateMessage('You have not confirmed sending yet. Check the box after you send the confirmation email.')
     }
   }
 
+  function trySubmit() {
+    if (!canSubmit) {
+      explainGate()
+      return
+    }
+    setGateMessage('')
+    onSubmit()
+  }
+
   return (
-    <div className="confirm-email">
-      <h3>Help us reach you</h3>
-      <p>
-        Thank you for applying to {site.name}. To help ensure you receive interview invitations and recruitment updates,
-        please send us a quick confirmation email from your own account.
-      </p>
-      <dl className="confirm-email__facts">
-        <div>
-          <dt>Name</dt>
-          <dd>{receipt.candidateName}</dd>
+    <div className="card form-card form">
+      <div className="confirm-email">
+        <h3>Confirm your email to finish</h3>
+        <p>
+          Your application is <strong>not submitted yet</strong>. Click <strong>Send with Gmail</strong> or{' '}
+          <strong>Send with Outlook</strong>, send the email from your account ({values.email || 'the address you entered'}),
+          then check the box below and submit.
+        </p>
+        <dl className="confirm-email__facts">
+          <div>
+            <dt>Name</dt>
+            <dd>{values.name}</dd>
+          </div>
+          <div>
+            <dt>Position</dt>
+            <dd>{jobTitle}</dd>
+          </div>
+          <div>
+            <dt>Your email</dt>
+            <dd>{values.email}</dd>
+          </div>
+          <div>
+            <dt>Recruitment email</dt>
+            <dd>{mail.recruitmentEmail}</dd>
+          </div>
+        </dl>
+        <div className="btn-row">
+          <a
+            className="btn btn--primary btn--sm"
+            href={mail.gmail}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              setGateMessage('')
+              onMailOpen('gmail')
+            }}
+          >
+            Send with Gmail
+          </a>
+          <a
+            className="btn btn--outline btn--sm"
+            href={mail.outlook}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              setGateMessage('')
+              onMailOpen('outlook')
+            }}
+          >
+            Send with Outlook
+          </a>
+          <a className="btn btn--outline btn--sm" href={mail.mailto}>
+            Open email app
+          </a>
         </div>
-        <div>
-          <dt>Position</dt>
-          <dd>{receipt.jobTitle}</dd>
+        <div className="btn-row">
+          <button type="button" className="btn btn--outline btn--sm" onClick={() => onCopy('message', `Subject: ${mail.subject}\n\n${mail.body}`)}>
+            Copy email message
+          </button>
+          <button type="button" className="btn btn--outline btn--sm" onClick={() => onCopy('address', mail.recruitmentEmail)}>
+            Copy recruitment email
+          </button>
         </div>
-        <div>
-          <dt>Reference</dt>
-          <dd>{receipt.reference}</dd>
-        </div>
-        <div>
-          <dt>Submitted</dt>
-          <dd>{formatSubmitted(receipt.submittedAt)}</dd>
-        </div>
-        <div>
-          <dt>Recruitment email</dt>
-          <dd>{mail.recruitmentEmail}</dd>
-        </div>
-      </dl>
-      <div className="btn-row">
-        <a className="btn btn--primary btn--sm" href={mail.gmail} target="_blank" rel="noreferrer">
-          Send with Gmail
-        </a>
-        <a className="btn btn--outline btn--sm" href={mail.outlook} target="_blank" rel="noreferrer">
-          Send with Outlook
-        </a>
-        <a className="btn btn--outline btn--sm" href={mail.mailto}>
-          Open email app
-        </a>
+        {copied === 'message' && <p className="field__hint">Email message copied.</p>}
+        {copied === 'address' && <p className="field__hint">Recruitment email copied.</p>}
+        {copied === 'error' && <p className="field__hint">Copy did not work in this browser. You can still use the email buttons.</p>}
+        <p className="field__hint">
+          {mailOpened
+            ? 'You opened Gmail or Outlook. Send the message, then confirm below.'
+            : 'You must click Send with Gmail or Send with Outlook before you can submit.'}
+        </p>
       </div>
-      <div className="btn-row">
-        <button type="button" className="btn btn--outline btn--sm" onClick={() => copy('message', `Subject: ${mail.subject}\n\n${mail.body}`)}>
-          Copy email message
-        </button>
-        <button type="button" className="btn btn--outline btn--sm" onClick={() => copy('address', mail.recruitmentEmail)}>
-          Copy recruitment email
-        </button>
+
+      <div className="field">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={sentChecked}
+            disabled={!mailOpened}
+            onChange={(e) => {
+              setGateMessage('')
+              onSentChange(e.target.checked)
+            }}
+          />
+          <span>I have sent the confirmation email from my email account.</span>
+        </label>
       </div>
-      {copied === 'message' && <p className="field__hint">Email message copied.</p>}
-      {copied === 'address' && <p className="field__hint">Recruitment email copied.</p>}
-      {copied === 'error' && <p className="field__hint">Copy did not work in this browser. You can still use the email buttons.</p>}
-      <p className="field__hint">
-        Opening a draft does not confirm the email. Send it yourself. Your application is already submitted either way.
-      </p>
+
+      {gateMessage && (
+        <p className="form-status form-status--error" role="alert">
+          {gateMessage}
+        </p>
+      )}
+      {submitError && <SubmitError message={submitError} />}
+
+      <div className="btn-row">
+        <button type="button" className="btn btn--outline" onClick={onBack} disabled={submitting}>
+          <ArrowLeft size={16} /> Back
+        </button>
+        <span
+          className="submit-gate"
+          onClick={!canSubmit ? explainGate : undefined}
+          onKeyDown={
+            !canSubmit
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    explainGate()
+                  }
+                }
+              : undefined
+          }
+          role={!canSubmit ? 'button' : undefined}
+          tabIndex={!canSubmit ? 0 : undefined}
+          aria-disabled={!canSubmit}
+        >
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!canSubmit}
+            onClick={trySubmit}
+          >
+            {submitting ? 'Sending…' : 'Submit application'} <ArrowRight size={16} />
+          </button>
+        </span>
+      </div>
     </div>
   )
 }
@@ -140,9 +275,13 @@ function ConfirmationEmail({ receipt }) {
 // `job` is the job post being applied for; leave it out for an open application.
 export default function ApplicationForm({ job }) {
   const form = useForm(initialValues, validate, job ? `astraloom-apply:${job.id}` : 'astraloom-apply:open')
-  const { bind, errors, status, values, setField } = form
+  const { bind, errors, status, values, setField, setErrors, handleSubmit, reset, submitError } = form
   const fileRef = useRef(null)
   const [receipt, setReceipt] = useState(null)
+  const [step, setStep] = useState('form')
+  const [sentChecked, setSentChecked] = useState(false)
+  const [mailOpened, setMailOpened] = useState(false)
+  const [copied, setCopied] = useState('')
   const [params] = useSearchParams()
   const source = SOURCES.has(params.get('source')) ? params.get('source') : 'website'
 
@@ -160,24 +299,102 @@ export default function ApplicationForm({ job }) {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  async function copy(kind, text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(kind)
+    } catch {
+      setCopied('error')
+    }
+  }
+
+  function onContinue(e) {
+    e.preventDefault()
+    const found = validate(values)
+    setErrors(found)
+    const firstInvalid = Object.keys(found)[0]
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus()
+      return
+    }
+    setSentChecked(false)
+    setMailOpened(false)
+    setCopied('')
+    setStep('confirm')
+  }
+
+  function onBackToForm() {
+    setStep('form')
+    setSentChecked(false)
+    setMailOpened(false)
+  }
+
+  function onFinalSubmit() {
+    if (!mailOpened || !sentChecked) return
+    handleSubmit({ preventDefault() {} }, send)
+  }
+
+  function onResetAnother() {
+    setReceipt(null)
+    setStep('form')
+    setSentChecked(false)
+    setMailOpened(false)
+    reset()
+  }
+
   if (status === 'success') {
     return (
       <div className="card form-card success-panel" role="status">
         <CheckCircle2 size={40} aria-hidden="true" />
         <h3>Application sent</h3>
         <p>
-          Thanks for applying{job ? ` for ${job.title}` : ''}. We read every application and will reply by email.
+          Thanks for applying{job ? ` for ${job.title}` : ''}. Because you sent the confirmation email, we can process your
+          application and will reply by email.
         </p>
-        <ConfirmationEmail receipt={receipt} />
-        <button type="button" className="btn btn--outline" onClick={() => { setReceipt(null); form.reset() }}>
+        {receipt && (
+          <dl className="confirm-email__facts">
+            <div>
+              <dt>Reference</dt>
+              <dd>{receipt.reference}</dd>
+            </div>
+            <div>
+              <dt>Submitted</dt>
+              <dd>{formatSubmitted(receipt.submittedAt)}</dd>
+            </div>
+          </dl>
+        )}
+        <button type="button" className="btn btn--outline" onClick={onResetAnother}>
           Send another application
         </button>
       </div>
     )
   }
 
+  if (step === 'confirm') {
+    return (
+      <ConfirmationStep
+        job={job}
+        values={values}
+        sentChecked={sentChecked}
+        onSentChange={setSentChecked}
+        mailOpened={mailOpened}
+        onMailOpen={() => setMailOpened(true)}
+        onBack={onBackToForm}
+        onSubmit={onFinalSubmit}
+        submitting={status === 'submitting'}
+        submitError={status === 'error' ? submitError : ''}
+        copied={copied}
+        onCopy={copy}
+      />
+    )
+  }
+
   return (
-    <form className="card form-card form" noValidate onSubmit={(e) => form.handleSubmit(e, send)}>
+    <form className="card form-card form" noValidate onSubmit={onContinue}>
+      <p className="field__hint apply-confirm-notice">
+        To complete your application you must send a confirmation email from your own account on the next step. Applications
+        without that email may not be processed.
+      </p>
       <fieldset className="form-section">
         <legend>
           <User size={18} aria-hidden="true" /> About you
@@ -286,16 +503,13 @@ export default function ApplicationForm({ job }) {
         <ConsentCheckbox form={form} />
       </fieldset>
 
-      {/* Honeypot: hidden from people, often filled in by spam bots. */}
       <div className="visually-hidden" aria-hidden="true">
         <label htmlFor="website">Website</label>
         <input id="website" name="website" tabIndex={-1} autoComplete="off" {...bind('website')} />
       </div>
 
-      {status === 'error' && <SubmitError message={form.submitError} />}
-
-      <button type="submit" className="btn btn--primary btn--block" disabled={status === 'submitting'}>
-        {status === 'submitting' ? 'Sending…' : 'Submit application'} <ArrowRight size={16} />
+      <button type="submit" className="btn btn--primary btn--block">
+        Continue to email confirmation <ArrowRight size={16} />
       </button>
     </form>
   )
