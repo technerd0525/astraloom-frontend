@@ -229,6 +229,7 @@ export default function ApplicantsPanel({ onChange }) {
   const [status, setStatus] = useState('')
   const [emailConfirmation, setEmailConfirmation] = useState('')
   const [page, setPage] = useState(1)
+  const [pageInput, setPageInput] = useState('1')
   const [sort, setSort] = useState('asc')
   const [selected, setSelected] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -247,6 +248,17 @@ export default function ApplicantsPanel({ onChange }) {
     return sort === 'asc' ? diff : -diff
   })
   const pagination = list.data?.pagination
+
+  useEffect(() => {
+    setPageInput(String(pagination?.page ?? page))
+  }, [pagination?.page, page])
+
+  function goToPage(raw) {
+    const max = pagination?.pages || 1
+    const next = Math.min(max, Math.max(1, Number.parseInt(String(raw), 10) || 1))
+    setPageInput(String(next))
+    setPage(next)
+  }
 
   function replaceItem(updated) {
     list.setData({ ...list.data, data: items.map((i) => (i._id === updated._id ? { ...i, ...updated } : i)) })
@@ -405,9 +417,28 @@ export default function ApplicantsPanel({ onChange }) {
           <button type="button" className="btn btn--outline btn--sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             Previous
           </button>
-          <span className="muted-note">
-            Page {pagination.page} of {pagination.pages} · {pagination.total} applicants
-          </span>
+          <label className="admin-pager__goto">
+            <span className="muted-note">Page</span>
+            <input
+              type="number"
+              className="input input--compact admin-pager__input"
+              min={1}
+              max={pagination.pages}
+              value={pageInput}
+              aria-label="Go to page"
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => goToPage(pageInput)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  goToPage(pageInput)
+                }
+              }}
+            />
+            <span className="muted-note">
+              of {pagination.pages} · {pagination.total} applicants
+            </span>
+          </label>
           <button
             type="button"
             className="btn btn--outline btn--sm"

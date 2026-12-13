@@ -269,6 +269,17 @@
   gap: 16px;
 }
 
+.admin-pager__goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-pager__input {
+  width: 4.5rem;
+  text-align: center;
+}
+
 /* ---------- Admin: badges & status ---------- */
 .badge {
   display: inline-block;
