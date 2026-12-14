@@ -67,7 +67,7 @@ function buildConfirmationMail({ candidateName, jobTitle, reference }) {
     '',
     `I am confirming my application for the ${jobTitle} position.`,
     '',
-    `Application Reference: ${reference}`,
+    `Application UID: ${reference}`,
     '',
     'I look forward to hearing from you regarding the next steps.',
     '',
@@ -96,33 +96,31 @@ function formatSubmitted(value) {
 function ConfirmationStep({
   job,
   values,
+  receipt,
   sentChecked,
   onSentChange,
   mailOpened,
   onMailOpen,
   onBack,
-  onSubmit,
-  submitting,
-  submitError,
+  onFinish,
   copied,
   onCopy,
 }) {
-  const jobTitle = job?.title || 'Open application'
+  const jobTitle = job?.title || receipt?.jobTitle || 'Open application'
   const [gateMessage, setGateMessage] = useState('')
   const mail = useMemo(
     () =>
       buildConfirmationMail({
-        candidateName: values.name.trim() || 'Applicant',
+        candidateName: values.name.trim() || receipt?.candidateName || 'Applicant',
         jobTitle,
-        reference: 'Pending (assigned after you submit)',
+        reference: receipt?.reference || 'Pending',
       }),
-    [values.name, jobTitle],
+    [values.name, jobTitle, receipt?.reference, receipt?.candidateName],
   )
 
-  const canSubmit = mailOpened && sentChecked && !submitting
+  const canFinish = mailOpened && sentChecked
 
   function explainGate() {
-    if (submitting) return
     if (!mailOpened) {
       setGateMessage('You have not sent the confirmation email yet. Click “Send with Gmail” or “Send with Outlook”, send the message, then check the box.')
       return
@@ -132,13 +130,13 @@ function ConfirmationStep({
     }
   }
 
-  function trySubmit() {
-    if (!canSubmit) {
+  function tryFinish() {
+    if (!canFinish) {
       explainGate()
       return
     }
     setGateMessage('')
-    onSubmit()
+    onFinish()
   }
 
   return (
@@ -146,11 +144,14 @@ function ConfirmationStep({
       <div className="confirm-email">
         <h3>Confirm your email to finish</h3>
         <p>
-          Your application is <strong>not submitted yet</strong>. Click <strong>Send with Gmail</strong> or{' '}
-          <strong>Send with Outlook</strong>, send the email from your account ({values.email || 'the address you entered'}),
-          then check the box below and submit.
+          Your application is saved. Click <strong>Send with Gmail</strong> or <strong>Send with Outlook</strong>, send the
+          email from your account ({values.email || 'the address you entered'}), then check the box below and finish.
         </p>
         <dl className="confirm-email__facts">
+          <div>
+            <dt>Application UID</dt>
+            <dd>{receipt?.reference || '–'}</dd>
+          </div>
           <div>
             <dt>Name</dt>
             <dd>{values.name}</dd>
@@ -210,8 +211,8 @@ function ConfirmationStep({
         {copied === 'error' && <p className="field__hint">Copy did not work in this browser. You can still use the email buttons.</p>}
         <p className="field__hint">
           {mailOpened
-            ? 'You opened Gmail or Outlook. Send the message, then confirm below.'
-            : 'You must click Send with Gmail or Send with Outlook before you can submit.'}
+            ? 'You opened Gmail or Outlook. Send the message (it includes your application UID), then confirm below.'
+            : 'You must click Send with Gmail or Send with Outlook before you can finish. The draft includes your application UID.'}
         </p>
       </div>
 
@@ -235,17 +236,16 @@ function ConfirmationStep({
           {gateMessage}
         </p>
       )}
-      {submitError && <SubmitError message={submitError} />}
 
       <div className="btn-row">
-        <button type="button" className="btn btn--outline" onClick={onBack} disabled={submitting}>
+        <button type="button" className="btn btn--outline" onClick={onBack}>
           <ArrowLeft size={16} /> Back
         </button>
         <span
           className="submit-gate"
-          onClick={!canSubmit ? explainGate : undefined}
+          onClick={!canFinish ? explainGate : undefined}
           onKeyDown={
-            !canSubmit
+            !canFinish
               ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
@@ -254,17 +254,12 @@ function ConfirmationStep({
                 }
               : undefined
           }
-          role={!canSubmit ? 'button' : undefined}
-          tabIndex={!canSubmit ? 0 : undefined}
-          aria-disabled={!canSubmit}
+          role={!canFinish ? 'button' : undefined}
+          tabIndex={!canFinish ? 0 : undefined}
+          aria-disabled={!canFinish}
         >
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!canSubmit}
-            onClick={trySubmit}
-          >
-            {submitting ? 'Sending…' : 'Submit application'} <ArrowRight size={16} />
+          <button type="button" className="btn btn--primary" disabled={!canFinish} onClick={tryFinish}>
+            Finish application <ArrowRight size={16} />
           </button>
         </span>
       </div>
@@ -274,24 +269,26 @@ function ConfirmationStep({
 
 // `job` is the job post being applied for; leave it out for an open application.
 export default function ApplicationForm({ job }) {
-  const form = useForm(initialValues, validate, job ? `astraloom-apply:${job.id}` : 'astraloom-apply:open')
-  const { bind, errors, status, values, setField, setErrors, handleSubmit, reset, submitError } = form
+  const storageKey = job ? `astraloom-apply:${job.id}` : 'astraloom-apply:open'
+  const form = useForm(initialValues, validate, storageKey)
+  const { bind, errors, values, setField, setErrors, reset } = form
   const fileRef = useRef(null)
+  const createLock = useRef(false)
   const [receipt, setReceipt] = useState(null)
   const [step, setStep] = useState('form')
+  const [finished, setFinished] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
   const [sentChecked, setSentChecked] = useState(false)
   const [mailOpened, setMailOpened] = useState(false)
   const [copied, setCopied] = useState('')
   const [params] = useSearchParams()
   const source = SOURCES.has(params.get('source')) ? params.get('source') : 'website'
 
-  function send(v) {
+  async function createApplication(v) {
     const fd = toFormData(v, source)
     const request = job ? applyToJob(job.id, fd) : applyOpen(fd)
-    return request.then((data) => {
-      setReceipt(data)
-      return data
-    })
+    return request
   }
 
   function clearResume() {
@@ -308,7 +305,7 @@ export default function ApplicationForm({ job }) {
     }
   }
 
-  function onContinue(e) {
+  async function onContinue(e) {
     e.preventDefault()
     const found = validate(values)
     setErrors(found)
@@ -317,10 +314,31 @@ export default function ApplicationForm({ job }) {
       document.getElementById(firstInvalid)?.focus()
       return
     }
+
     setSentChecked(false)
     setMailOpened(false)
     setCopied('')
-    setStep('confirm')
+    setCreateError('')
+
+    if (receipt) {
+      setStep('confirm')
+      return
+    }
+
+    if (createLock.current) return
+    createLock.current = true
+    setCreating(true)
+    try {
+      const data = await createApplication(values)
+      setReceipt(data)
+      setStep('confirm')
+    } catch (err) {
+      console.error(err)
+      setCreateError(err?.status ? err.message : '')
+    } finally {
+      createLock.current = false
+      setCreating(false)
+    }
   }
 
   function onBackToForm() {
@@ -329,20 +347,28 @@ export default function ApplicationForm({ job }) {
     setMailOpened(false)
   }
 
-  function onFinalSubmit() {
-    if (!mailOpened || !sentChecked) return
-    handleSubmit({ preventDefault() {} }, send)
+  function onFinish() {
+    if (!mailOpened || !sentChecked || !receipt) return
+    try {
+      sessionStorage.removeItem(storageKey)
+    } catch {
+      /* ignore */
+    }
+    setFinished(true)
   }
 
   function onResetAnother() {
     setReceipt(null)
+    setFinished(false)
     setStep('form')
     setSentChecked(false)
     setMailOpened(false)
+    setCreateError('')
+    createLock.current = false
     reset()
   }
 
-  if (status === 'success') {
+  if (finished && receipt) {
     return (
       <div className="card form-card success-panel" role="status">
         <CheckCircle2 size={40} aria-hidden="true" />
@@ -351,18 +377,16 @@ export default function ApplicationForm({ job }) {
           Thanks for applying{job ? ` for ${job.title}` : ''}. Because you sent the confirmation email, we can process your
           application and will reply by email.
         </p>
-        {receipt && (
-          <dl className="confirm-email__facts">
-            <div>
-              <dt>Reference</dt>
-              <dd>{receipt.reference}</dd>
-            </div>
-            <div>
-              <dt>Submitted</dt>
-              <dd>{formatSubmitted(receipt.submittedAt)}</dd>
-            </div>
-          </dl>
-        )}
+        <dl className="confirm-email__facts">
+          <div>
+            <dt>Application UID</dt>
+            <dd>{receipt.reference}</dd>
+          </div>
+          <div>
+            <dt>Submitted</dt>
+            <dd>{formatSubmitted(receipt.submittedAt)}</dd>
+          </div>
+        </dl>
         <button type="button" className="btn btn--outline" onClick={onResetAnother}>
           Send another application
         </button>
@@ -370,19 +394,18 @@ export default function ApplicationForm({ job }) {
     )
   }
 
-  if (step === 'confirm') {
+  if (step === 'confirm' && receipt) {
     return (
       <ConfirmationStep
         job={job}
         values={values}
+        receipt={receipt}
         sentChecked={sentChecked}
         onSentChange={setSentChecked}
         mailOpened={mailOpened}
         onMailOpen={() => setMailOpened(true)}
         onBack={onBackToForm}
-        onSubmit={onFinalSubmit}
-        submitting={status === 'submitting'}
-        submitError={status === 'error' ? submitError : ''}
+        onFinish={onFinish}
         copied={copied}
         onCopy={copy}
       />
@@ -508,8 +531,14 @@ export default function ApplicationForm({ job }) {
         <input id="website" name="website" tabIndex={-1} autoComplete="off" {...bind('website')} />
       </div>
 
-      <button type="submit" className="btn btn--primary btn--block">
-        Continue to email confirmation <ArrowRight size={16} />
+      {createError && <SubmitError message={createError} />}
+
+      <button type="submit" className="btn btn--primary btn--block" disabled={creating}>
+        {creating ? 'Saving application…' : (
+          <>
+            Continue to email confirmation <ArrowRight size={16} />
+          </>
+        )}
       </button>
     </form>
   )
